@@ -12,7 +12,8 @@ scipy>=1.11,<1.15
 
 # --- Data manipulation ---
 pandas>=2.0,<3.0
-pyarrow>=14.0
+# pyarrow 26+ requires NumPy 2, but this project pins NumPy <2.
+pyarrow>=14.0,<26.0
 polars>=0.20
 
 # --- Machine learning utilities ---
