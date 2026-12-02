@@ -6,7 +6,7 @@ then narrow down to the folder you need.
 ## Fast orientation
 
 - [`README.md`](README.md) — project overview, setup, current commands, embedded architecture diagram
-- [`Docs/architecture/README.md`](Docs/architecture/README.md) — module table, Graphviz maps, stale/broken paths
+- [`Docs/architecture/README.md`](Docs/architecture/README.md) — module table, Graphviz maps, legacy and branch-only notes
 - [`src/core/data_pipeline/PIPELINE.md`](src/core/data_pipeline/PIPELINE.md) — authoritative SWED/UU pipeline design and environment variables
 - [`Docs/data_pipeline/README.md`](Docs/data_pipeline/README.md) — short current pipeline commands
 
@@ -14,6 +14,8 @@ then narrow down to the folder you need.
 
 - `src/core/data_pipeline/` — current SWED/UU pipeline. Entry points are `SWED/SWED_subset.py`,
   `SWED/SWED_build_train_clean.py`, `UU/UU_subset.py`, and `UU/UU_build_train_clean.py`.
+- `src/core/data_pipeline/synthetic/` — synthetic SWED generator: `generate_raw.py` makes 10 raw
+  tables and `generate_data.py` joins them into one CSV per ED visit.
 - `src/core/missingness_detection/` — missing-data Gibbs sampler and analysis.
 - `src/evaluation/` — current hospital/missingness comparison on `main`.
 - `src/resources/ed_atlas/` — ED Atlas package; posteriors are tracked in `data/`.
@@ -46,20 +48,33 @@ PYTHONPATH=src python3 src/core/missingness_detection/run_analysis.py
 PYTHONPATH=src python3 src/evaluation/simulate_hospital.py --out Data/evaluation/data_h
 PYTHONPATH=src python3 src/evaluation/run_hospital_comparison.py --data-dir Data/evaluation/data_h --out Results/evaluation/results_h --quick
 
-# Diagram regeneration
-dot -Tsvg Docs/architecture/repo-overview.dot -o Docs/architecture/repo-overview.svg
-dot -Tsvg Docs/architecture/repo-dependencies.dot -o Docs/architecture/repo-dependencies.svg
+# Synthetic data
+python3 src/core/data_pipeline/synthetic/generate_data.py -n 5000 -s 42
+
+# Diagram regeneration and check
+python3 Docs/architecture/render.py
+python3 Docs/architecture/render.py --check
+python3 .github/scripts/check_links.py
 ```
 
 There is no test command on `main`; `Tests/` is empty. On `Feat/Evaluation-pipeline`, use
 `PYTHONPATH=src python -m pytest -q Tests`.
 
+## Before merging a PR
+
+- If modules, data folders, documentation, or branch-only status changed, update both `.dot`
+  sources and `Docs/architecture/README.md`.
+- Run `python3 Docs/architecture/render.py` and commit the updated SVGs.
+- Run `python3 .github/scripts/check_links.py`.
+- If synthetic generation changed, run a small smoke test such as
+  `python3 src/core/data_pipeline/synthetic/generate_data.py -n 20 -s 42 -o /tmp/synth-check --overwrite`.
+- CI repeats these checks, but it cannot infer architecture changes. The PR author must update the
+  curated diagrams.
+
 ## Gotchas
 
-- `src/core/data_pipeline/synthetic/generate_data.py` is broken on `main`. It imports the removed
-  `synth_subset_5k.py` generator and runs the removed `data_pipeline/02_build.py`; its default
-  `--ref` also points at `Data/data_info`, while the tracked maps are in `Docs/data_info`. Do not
-  present it as a working command unless you are fixing it.
+- The synthetic generator is self-contained: `generate_data.py` calls `synthetic/generate_raw.py`
+  and links vitals directly. Do not restore `data_pipeline/02_build.py` or add a `--ref` dependency.
 - The committed `Data/synth/synth_subset_5k/` and `synth_subset_50k/` folders are legacy fixtures.
   They are not produced or consumed by current `main` scripts.
 - The orchestrated evaluation pipeline (`src/orchestrator.py`, `evaluation/evaluator.py`,
@@ -75,4 +90,4 @@ There is no test command on `main`; `Tests/` is empty. On `Feat/Evaluation-pipel
 - `Docs/archive/` and the historical banners in legacy docs describe removed pre-refactor scripts.
   Do not treat them as current instructions.
 - When modules move or change branch status, update both `.dot` sources and
-  `Docs/architecture/README.md`, then re-render the SVGs.
+  `Docs/architecture/README.md`, then run `python3 Docs/architecture/render.py`.

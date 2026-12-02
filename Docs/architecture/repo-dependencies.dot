@@ -39,7 +39,7 @@ digraph repo_dependencies {
         uu_raw [label="raw/uu_data/\ncopy_*.parquet", shape=cylinder, fillcolor="#dcfce7"];
         ref_swed [label="Docs/data_info/\nswed_lab_meas_to_snomed.csv", shape=note, fillcolor="#fef3c7", URL="../data_info/swed_lab_meas_to_snomed.csv"];
         ref_complaints [label="Docs/data_info/\ncomplaints_combined.csv", shape=note, fillcolor="#fef3c7", URL="../data_info/complaints_combined.csv"];
-        synth_subsets [label="Data/synth/\nsynth_subset_5k|50k", shape=folder, fillcolor="#dcfce7", URL="../../Data/synth"];
+        synth_subsets [label="Legacy synthetic fixtures\nData/synth/synth_subset_5k|50k", shape=folder, fillcolor="#dcfce7", URL="../../Data/synth"];
         healthcare [label="Data/healthcare/\nhealthcare_dataset_2_missingness.csv", shape=cylinder, fillcolor="#dcfce7", URL="../../Data/healthcare"];
     }
 
@@ -59,6 +59,7 @@ digraph repo_dependencies {
         uu_build [label="UU/UU_build_train_clean.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/UU/UU_build_train_clean.py"];
         batch_swed [label="SWED/batch/*.sbatch", shape=folder, fillcolor="#e5e7eb", URL="../../src/core/data_pipeline/SWED/batch"];
         batch_uu [label="UU/batch/*.sbatch", shape=folder, fillcolor="#e5e7eb", URL="../../src/core/data_pipeline/UU/batch"];
+        gen_raw [label="synthetic/generate_raw.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/synthetic/generate_raw.py"];
         gen_data [label="synthetic/generate_data.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/synthetic/generate_data.py"];
     }
 
@@ -162,17 +163,6 @@ digraph repo_dependencies {
         archive [label="Docs/archive/\npre-refactor notes", shape=note, fillcolor="#fef3c7", URL="../archive"];
     }
 
-    subgraph cluster_stale {
-        label="Broken reference on main";
-        style="rounded,dashed";
-        color="#dc2626";
-        fillcolor="#fef2f2";
-        fontname="Helvetica-Bold";
-
-        missing_generator [label="MISSING:\nsynthetic/synth_subset_5k.py", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
-        missing_build [label="MISSING:\ndata_pipeline/02_build.py", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
-    }
-
     subgraph cluster_legend {
         label="Legend";
         style="rounded";
@@ -184,7 +174,6 @@ digraph repo_dependencies {
         l_data [label="blue = data flow", fillcolor="#dbeafe"];
         l_doc [label="grey dotted = documentation link", fillcolor="#fef3c7"];
         l_branch [label="orange dashed = branch-only", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
-        l_stale [label="red dashed = broken / missing", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
     }
 
     // ---------------------------------------------------------------- imports
@@ -210,6 +199,7 @@ digraph repo_dependencies {
     run_hosp -> bayes_missing_h;
 
     ed_init -> ed_lookup;
+    gen_data -> gen_raw [label="calls main"];
 
     // ---------------------------------------------------------------- data flow
     swed_raw -> swed_subset [color="#2563eb"];
@@ -228,9 +218,7 @@ digraph repo_dependencies {
     uu_train -> swed_check [color="#2563eb"];
     synth_subsets -> built_50k [color="#6b7280", style="dashed", label="legacy build"];
     built_50k -> results_pipeline [color="#2563eb"];
-    gen_data -> missing_generator [color="#dc2626", style="dashed", label="imports"];
-    gen_data -> missing_build [color="#dc2626", style="dashed", label="runs"];
-    gen_data -> synth_csv [color="#6b7280", style="dashed", label="writes when fixed"];
+    gen_data -> synth_csv [color="#2563eb", label="writes"];
     sim_data -> miss_data [color="#2563eb"];
     run_analysis -> miss_data [color="#2563eb"];
     run_analysis -> miss_results [color="#2563eb"];

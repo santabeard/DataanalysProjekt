@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate a synthetic SWED dataset with a chosen number of patients and seed, as one CSV file.
 
-You choose the size and the seed; the script runs the whole pipeline and writes the result to
+You choose the size and the seed; the script generates the raw tables and writes the result to
 Data/synth/ as <size>_<seed>_<date>.csv, e.g. Data/synth/15K_42_2026-11-24.csv.
 
     python src/core/data_pipeline/synthetic/generate_data.py                       # asks for size and seed
@@ -10,9 +10,8 @@ Data/synth/ as <size>_<seed>_<date>.csv, e.g. Data/synth/15K_42_2026-11-24.csv.
     python src/core/data_pipeline/synthetic/generate_data.py --help
 
 What runs, in order:
-    1. synth_subset_5k.py  makes the 10 raw tables (fake patients, visits, vitals, labs, deaths, ...)
-    2. 02_build.py         cleans them (units, plausible values, links vitals to the ED visit)
-    3. this script         joins them into one table: one row per ED visit
+    1. generate_raw.py  makes the 10 raw tables (fake patients, visits, vitals, labs, deaths, ...)
+    2. this script      links vitals to visits and writes one row per ED visit
 
 The CSV has one row per ED visit:
     ed_visit_id, patient_id, hospital, arrival, age, male, complaint, complaints,
@@ -31,9 +30,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import os
-import subprocess
-import sys
 import tempfile
 from datetime import date
 from pathlib import Path
@@ -42,11 +38,15 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent              # src/core/data_pipeline/synthetic
 REPO_ROOT = HERE.parents[3]
-BUILD_SCRIPT = HERE.parent / "02_build.py"
+RAW_GENERATOR = HERE / "generate_raw.py"
 DEFAULT_OUT = REPO_ROOT / "Data" / "synth"
-DEFAULT_REF = REPO_ROOT / "Data" / "data_info"
-LAB_MAPS = ["swed_lab_meas_to_snomed.csv", "lab_unit_normalization_07sep2026.csv"]
 MAIN_VITALS = ["body_temp", "systolic_bp", "pulse_rate"]  # the 3 vitals the models use
+VISIT_BEFORE_MIN = 60
+VISIT_FALLBACK_MIN = 24 * 60
+PLAUSIBLE = {
+    "systolic_bp": (40, 300), "diastolic_bp": (20, 200), "pulse_rate": (20, 250),
+    "resp_rate": (3, 80), "body_temp": (30, 44), "spo2": (50, 100), "consciousness": (1, 8),
+}
 
 
 def size_label(n: int) -> str:
@@ -59,40 +59,55 @@ def file_name(n_patients: int, seed: int, day: date | None = None) -> str:
     return f"{size_label(n_patients)}_{seed}_{(day or date.today()).isoformat()}.csv"
 
 
-def _run_generator(n_patients: int, seed: int, raw: Path) -> None:
-    """Step 1: the 10 raw tables, from main() in synth_subset_5k.py."""
-    spec = importlib.util.spec_from_file_location("synth_subset_5k", HERE / "synth_subset_5k.py")
+def _run_generator(n_patients: int, seed: int, raw: Path):
+    """Step 1: the 10 raw tables, from main() in generate_raw.py."""
+    spec = importlib.util.spec_from_file_location("synthetic_generate_raw", RAW_GENERATOR)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.main(n_patients, raw, seed)
+    return module
 
 
-def _run_build(raw: Path, work: Path, ref: Path) -> Path:
-    """Step 2: 02_build.py; returns the folder with the cleaned tables."""
-    if not all((ref / f).exists() for f in LAB_MAPS):
-        # 02_build.py also cleans labs and needs two mapping files that are kept out of git.
-        # The CSV has no lab columns, so placeholders are enough.
-        ref = work / "placeholder_data_info"
-        ref.mkdir(exist_ok=True)
-        (ref / LAB_MAPS[0]).write_text("term_name,snomed_id,snomed_swe,missing_compartment,not_perfect,problematic\n__none__,0,none,,,\n")
-        (ref / LAB_MAPS[1]).write_text("term_name,unit,canonical_unit,action,factor\n__none__,x,x,keep,1.0\n")
-    env = {**os.environ,
-           "SWED_DATA": str(raw),
-           "SWED_WORK": str(raw),          # holds out/vitals_snomed_map.csv; without it there are no vitals
-           "SWED_OUT": str(work),
-           "SWED_REF": str(ref)}
-    run = subprocess.run([sys.executable, str(BUILD_SCRIPT)], env=env, capture_output=True, text=True)
-    if run.returncode:
-        print(run.stderr[-3000:], file=sys.stderr)
-        raise RuntimeError("02_build.py failed (see the error above)")
-    return work / f"built_{raw.name}"
+def _visit_windows(ed: pd.DataFrame) -> pd.DataFrame:
+    """One row per visit: the interval in which a measurement belongs to that visit."""
+    w = ed[["lopnr_swed", "ed_visit_id", "ed_arrival_datetime", "ed_time_total_minutes"]].dropna(
+        subset=["ed_arrival_datetime"])
+    minutes = w["ed_time_total_minutes"].clip(lower=0).fillna(VISIT_FALLBACK_MIN)
+    w = w.assign(win_start=w["ed_arrival_datetime"] - pd.Timedelta(minutes=VISIT_BEFORE_MIN),
+                 win_end=w["ed_arrival_datetime"] + pd.to_timedelta(minutes, unit="min"))
+    return w[["lopnr_swed", "ed_visit_id", "win_start", "win_end"]].sort_values("win_start")
 
 
-def _one_row_per_visit(built: Path) -> pd.DataFrame:
-    """Step 3: join the cleaned tables into one row per ED visit."""
-    ed = pd.read_parquet(built / "ed_visits.parquet",
-                         columns=["ed_visit_id", "lopnr_swed", "ed_hospital", "ed_arrival_datetime",
-                                  "ed_age", "is_male", "ed_presented_complaint_std"])
+def _link_visits(measurements: pd.DataFrame, windows: pd.DataFrame) -> pd.Series:
+    """The ed_visit_id of the latest visit window that contains each measurement."""
+    out = pd.Series(pd.NA, index=measurements.index, dtype="Int64")
+    has_time = measurements["datetime_analysis"].notna()
+    if not has_time.any():
+        return out
+    left = measurements.loc[has_time, ["lopnr_swed", "datetime_analysis"]].reset_index()
+    left = left.sort_values("datetime_analysis")
+    left["lopnr_swed"] = left["lopnr_swed"].astype("int64")
+    windows = windows.assign(lopnr_swed=windows["lopnr_swed"].astype("int64"))
+    left["datetime_analysis"] = left["datetime_analysis"].astype("datetime64[ns, UTC]")
+    windows = windows.assign(win_start=windows["win_start"].astype("datetime64[ns, UTC]"),
+                             win_end=windows["win_end"].astype("datetime64[ns, UTC]"))
+    matched = pd.merge_asof(left, windows, left_on="datetime_analysis", right_on="win_start",
+                            by="lopnr_swed", direction="backward")
+    inside = matched["datetime_analysis"] <= matched["win_end"]
+    out.loc[matched.loc[inside, "index"].to_numpy()] = matched.loc[inside, "ed_visit_id"].astype("int64").to_numpy()
+    return out
+
+
+def _one_row_per_visit(raw: Path, raw_generator) -> pd.DataFrame:
+    """Step 2: join the raw tables into one row per ED visit."""
+    ed = pd.read_parquet(raw / "swed_ed_core.parquet",
+                         columns=["lopnr_swed", "ed_hospital", "ed_arrival_datetime", "ed_age",
+                                  "is_male", "ed_presented_complaint_std", "ed_time_total_minutes"])
+    ed = (ed.dropna(subset=["lopnr_swed"])
+          .sort_values(["lopnr_swed", "ed_arrival_datetime"], kind="stable")
+          .reset_index(drop=True))
+    ed.insert(0, "ed_visit_id", range(len(ed)))
+
     codes = ed["ed_presented_complaint_std"].fillna("").astype(str).str.findall(r"\[(\d+)\]")
     df = pd.DataFrame({
         "ed_visit_id": ed["ed_visit_id"].astype("int64"),
@@ -105,12 +120,28 @@ def _one_row_per_visit(built: Path) -> pd.DataFrame:
         "complaints": codes.str.join(";"),  # all codes
     })
 
+    concepts = {v[0]: v[-1] for v in raw_generator.VITALS}
+    m = pd.concat([
+        pd.read_parquet(raw / "ehr_karolinska_meas.parquet",
+                        columns=["lopnr_swed", "datetime_analysis", "term_name", "value_num"]),
+        pd.read_parquet(raw / "ehr_danderyd_lab_meas.parquet",
+                        columns=["lopnr_swed", "datetime_analysis", "term_name", "value_num"]),
+    ], ignore_index=True)
+    m["concept"] = m["term_name"].map(concepts).replace({"heart_rate": "pulse_rate"})
+    m["value_num"] = pd.to_numeric(m["value_num"], errors="coerce")
+    m = m[m["concept"].notna() & m["value_num"].notna() & m["datetime_analysis"].notna()].copy()
+    m["lopnr_swed"] = m["lopnr_swed"].astype("int64")
+    m["ed_visit_id"] = _link_visits(m, _visit_windows(ed))
+    m = m[m["ed_visit_id"].notna()].copy()
+    m["ed_visit_id"] = m["ed_visit_id"].astype("int64")
+
+    lo = m["concept"].map(lambda c: PLAUSIBLE.get(c, (float("-inf"), float("inf")))[0])
+    hi = m["concept"].map(lambda c: PLAUSIBLE.get(c, (float("-inf"), float("inf")))[1])
+    m = m[m["value_num"].between(lo, hi)]
+
     # first plausible value of each vital sign in the visit
-    v = pd.read_parquet(built / "vitals.parquet", columns=["ed_visit_id", "datetime_analysis", "concept", "value", "implausible"])
-    v["concept"] = v["concept"].replace({"heart_rate": "pulse_rate"})
-    v = v[v["ed_visit_id"].notna() & v["value"].notna() & ~v["implausible"].astype(bool)]
-    v["ed_visit_id"] = v["ed_visit_id"].astype("int64")
-    first = v.sort_values("datetime_analysis").groupby(["ed_visit_id", "concept"])["value"].first().unstack()
+    first = (m.sort_values("datetime_analysis")
+             .groupby(["ed_visit_id", "concept"])["value_num"].first().unstack())
     df = df.join(first, on="ed_visit_id")
     for c in MAIN_VITALS:
         if c not in df:
@@ -118,7 +149,8 @@ def _one_row_per_visit(built: Path) -> pd.DataFrame:
     df["n_vitals"] = df[MAIN_VITALS].notna().sum(axis=1)
 
     # death within 30 days of arrival
-    deaths = pd.read_parquet(built / "deaths.parquet", columns=["lopnr_swed", "date_death_minimp"])
+    deaths = pd.read_parquet(raw / "sos_deathreg_wide.parquet",
+                             columns=["lopnr_swed", "date_death_minimp"]).drop_duplicates("lopnr_swed")
     death = pd.to_datetime(df["patient_id"].map(deaths.set_index("lopnr_swed")["date_death_minimp"]))
     arrival_day = df["arrival"].dt.tz_convert("Europe/Stockholm").dt.tz_localize(None).dt.normalize()
     df["days_to_death"] = (death - arrival_day).dt.days
@@ -127,14 +159,13 @@ def _one_row_per_visit(built: Path) -> pd.DataFrame:
 
 
 def generate(n_patients: int, seed: int, out: Path | str | None = None, keep_raw: bool = False,
-             ref: Path | str | None = None, overwrite: bool = False, day: date | None = None) -> Path:
-    """Run the pipeline and return the path of the CSV, e.g. Data/synth/15K_42_2026-11-24.csv.
+             overwrite: bool = False, day: date | None = None) -> Path:
+    """Generate the data and return the path of the CSV, e.g. Data/synth/15K_42_2026-11-24.csv.
 
     n_patients  number of patients (each has one or more ED visits)
     seed        random seed: the same n_patients and seed always give the same data
     out         folder for the CSV (default Data/synth)
     keep_raw    also save the 10 raw tables as CSV in a folder with the same name
-    ref         folder with the lab mapping files for 02_build.py (default Data/data_info)
     overwrite   replace the CSV if it already exists
     """
     if n_patients < 1:
@@ -146,17 +177,14 @@ def generate(n_patients: int, seed: int, out: Path | str | None = None, keep_raw
     out.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp)
-        raw = work / "raw"
+        raw = Path(tmp) / "raw"
         raw.mkdir()
-        print(f"1/3 generating {n_patients:,} patients with seed {seed}")
-        _run_generator(n_patients, seed, raw)
-        print("2/3 cleaning with 02_build.py")
-        built = _run_build(raw, work, Path(ref or DEFAULT_REF))
-        print("3/3 joining into one row per ED visit")
-        df = _one_row_per_visit(built)
+        print(f"1/2 generating {n_patients:,} patients with seed {seed}")
+        raw_generator = _run_generator(n_patients, seed, raw)
+        print("2/2 joining into one row per ED visit")
+        df = _one_row_per_visit(raw, raw_generator)
         if df[MAIN_VITALS].notna().sum().sum() == 0:
-            raise RuntimeError("no vital signs in the result: check out/vitals_snomed_map.csv in the raw data")
+            raise RuntimeError("no vital signs in the result")
         df.to_csv(path, index=False)
         if keep_raw:
             raw_dir = path.with_suffix("")
@@ -193,8 +221,6 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("-o", "--out", type=Path, default=DEFAULT_OUT, help="output folder (default Data/synth)")
     ap.add_argument("--keep-raw", action="store_true",
                     help="also save the 10 raw tables as CSV in a folder named like the file")
-    ap.add_argument("--ref", type=Path, default=DEFAULT_REF,
-                    help="folder with the lab mapping files for 02_build.py (default Data/data_info)")
     ap.add_argument("--overwrite", action="store_true", help="replace the CSV if it already exists")
     a = ap.parse_args(argv)
     try:
@@ -202,7 +228,7 @@ def main(argv: list[str] | None = None) -> None:
             a.n_patients = ask_int("Number of patients: ", 1)
         if a.seed is None:
             a.seed = ask_int("Seed: ", 0)
-        generate(a.n_patients, a.seed, a.out, a.keep_raw, a.ref, a.overwrite)
+        generate(a.n_patients, a.seed, out=a.out, keep_raw=a.keep_raw, overwrite=a.overwrite)
     except (ValueError, FileExistsError, RuntimeError) as e:
         ap.exit(1, f"error: {e}\n")
 

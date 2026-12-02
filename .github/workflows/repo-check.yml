@@ -1,0 +1,71 @@
+name: repo-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Graphviz
+        run: sudo apt-get update && sudo apt-get install -y graphviz
+      - name: Check diagram sources and SVGs
+        run: python3 Docs/architecture/render.py --check
+
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check relative Markdown links
+        run: python3 .github/scripts/check_links.py
+
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal generator dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.24,<2.0" "pandas>=2.0,<3.0" "pyarrow>=14.0"
+      - name: Generate a small synthetic dataset
+        run: |
+          python src/core/data_pipeline/synthetic/generate_data.py \
+            -n 20 -s 42 -o "$RUNNER_TEMP/synth" --overwrite
+      - name: Validate the generated CSV
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          import pandas as pd
+
+          paths = list((Path(os.environ["RUNNER_TEMP"]) / "synth").glob("*.csv"))
+          assert len(paths) == 1, paths
+          df = pd.read_csv(paths[0])
+          required = {
+              "ed_visit_id", "patient_id", "hospital", "arrival", "age", "male",
+              "complaint", "complaints", "body_temp", "systolic_bp", "pulse_rate",
+              "n_vitals", "days_to_death", "died_30d",
+          }
+          missing = required - set(df.columns)
+          assert not missing, f"missing columns: {sorted(missing)}"
+          assert len(df) > 0
+          assert df["ed_visit_id"].is_unique
+          assert set(df["died_30d"].unique()) <= {0, 1}
+          assert df[["body_temp", "systolic_bp", "pulse_rate"]].notna().sum().sum() > 0
+          print(f"validated {len(df)} ED visits from {paths[0].name}")
+          PY

@@ -1,9 +1,10 @@
 # synth_subset_50k
 
-> **Legacy fixture (pre-refactor).** This synthetic subset was made by the removed
-> `src/core/data_pipeline/synthetic/synth_subset_50k.py` generator and was intended for the
-> removed `02_build.py` pipeline. Neither script exists on `main`. The files are retained for
-> reference; no current script on `main` produces or consumes them directly.
+> **Legacy fixture (pre-refactor).** This synthetic subset was made by the old
+> `synth_subset_50k.py` generator and was intended for the removed `02_build.py` pipeline. The
+> current generator is `src/core/data_pipeline/synthetic/generate_data.py`, which calls
+> `generate_raw.py` and joins vitals directly into one CSV. It does not produce or consume this
+> folder.
 
 Synthetic version of the old SWED `subset/` output for **50,000 made-up patients** (same generator
 as the 5k set, seed 20261104). No real rows: use it to test code, not findings.
@@ -25,7 +26,7 @@ Same file names, columns, and types as the old real subset (checked against
 | `sos_patreg_diag_long.parquet` | 3,359,821 |
 | `sos_deathreg_wide.parquet` | 5,388 deaths |
 | `sos_deathreg_diag_long.parquet` | 22,748 |
-| `out/vitals_snomed_map.csv` | old mapping consumed by the removed `02_build.py` |
+| `out/vitals_snomed_map.csv` | old mapping from synthetic vital names to concepts |
 
 ## Made-up names
 
@@ -49,6 +50,7 @@ Same file names, columns, and types as the old real subset (checked against
   pipeline.
 - The current pipeline starts from `raw/swed_data/copy_*.parquet` and writes its own
   `<label>_SUB_*` files under `SWED_INTERIM`; it does not read this fixture folder.
-- The old build command (`02_build.py`) and synthetic generator are not available on `main`.
+- The current synthetic generator writes `Data/synth/<size>_<seed>_<date>.csv`; see
+  [`Docs/data_pipeline/README.md`](../data_pipeline/README.md).
 - See [`Docs/architecture/README.md`](../architecture/README.md) and
   [`Docs/data_pipeline/README.md`](../data_pipeline/README.md) for the current pipeline.

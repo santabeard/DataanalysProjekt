@@ -9,7 +9,7 @@ Use this skill to orient quickly and avoid stale paths from the pre-refactor pip
 
 ## Start here
 
-1. `Docs/architecture/README.md` — module table, legend, known stale/broken references.
+1. `Docs/architecture/README.md` — module table, legend, legacy and branch-only notes.
 2. `Docs/architecture/repo-overview.svg` — high-level data flow.
 3. `Docs/architecture/repo-dependencies.svg` — imports, file reads/writes, docs links.
 4. `src/core/data_pipeline/PIPELINE.md` — authoritative pipeline design and environment variables.
@@ -18,14 +18,14 @@ The Graphviz sources are `Docs/architecture/repo-overview.dot` and
 `Docs/architecture/repo-dependencies.dot`. Re-render after changing architecture:
 
 ```bash
-dot -Tsvg Docs/architecture/repo-overview.dot -o Docs/architecture/repo-overview.svg
-dot -Tsvg Docs/architecture/repo-dependencies.dot -o Docs/architecture/repo-dependencies.svg
+python3 Docs/architecture/render.py
 ```
 
 ## Current main paths
 
 - SWED subset/build/check/synthetic summary: `src/core/data_pipeline/SWED/`
 - UU subset/build: `src/core/data_pipeline/UU/`
+- Synthetic SWED generator: `src/core/data_pipeline/synthetic/{generate_raw,generate_data}.py`
 - Shared pipeline helpers: `src/core/data_pipeline/common.py`
 - Missingness sampler/analysis: `src/core/missingness_detection/`
 - Hospital comparison on main: `src/evaluation/`
@@ -46,14 +46,13 @@ Do not assume these exist on `main`:
 
 `Tests/` on `main` contains only a placeholder; there is no test command on `main`.
 
-## Broken or legacy
+## Legacy
 
-- `src/core/data_pipeline/synthetic/generate_data.py` is broken on `main`: it imports the removed
-  `synthetic/synth_subset_5k.py` and runs the removed `data_pipeline/02_build.py`. Its default
-  `--ref` points at `Data/data_info`, while tracked maps are in `Docs/data_info`.
 - `Data/synth/synth_subset_5k/` and `synth_subset_50k/` are legacy fixtures, not current pipeline
   input. `Results/data_pipeline/built_synth_subset_50k/` is a retained legacy output.
 - `Docs/archive/` and legacy docs with historical banners describe deleted pre-refactor scripts.
+- The old `02_build.py` is gone. The current synthetic generator joins vitals directly and must not
+  be changed back to depend on it.
 
 ## Commands
 
@@ -70,11 +69,16 @@ cd ../UU
 python3 UU_subset.py --n 5000
 python3 UU_build_train_clean.py --label 5K
 
+python3 src/core/data_pipeline/synthetic/generate_data.py -n 5000 -s 42
+
 PYTHONPATH=src python3 src/core/missingness_detection/simulate_data.py
 PYTHONPATH=src python3 src/core/missingness_detection/run_analysis.py
 
 PYTHONPATH=src python3 src/evaluation/simulate_hospital.py --out Data/evaluation/data_h
 PYTHONPATH=src python3 src/evaluation/run_hospital_comparison.py --data-dir Data/evaluation/data_h --out Results/evaluation/results_h --quick
+
+python3 Docs/architecture/render.py
+python3 .github/scripts/check_links.py
 ```
 
 ## Gotchas
@@ -86,4 +90,5 @@ PYTHONPATH=src python3 src/evaluation/run_hospital_comparison.py --data-dir Data
   `SWED_REF`.
 - `SWED_DATA` and `UU_DATA` are read-only. Never write into raw folders.
 - The label is derived from the patient count: `--n 5000` -> `5K`, `--n 100000` -> `100K`.
-- When moving modules, update both `.dot` files and `Docs/architecture/README.md`.
+- When moving modules, update both `.dot` files and `Docs/architecture/README.md`, then run
+  `python3 Docs/architecture/render.py`.

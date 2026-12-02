@@ -17,7 +17,7 @@ They describe deleted scripts and are not current instructions.
 | `src/core/data_pipeline/SWED/batch/` | Slurm wrappers for the SWED subset and build |
 | `src/core/data_pipeline/UU/` | `UU_subset.py`, `UU_build_train_clean.py` |
 | `src/core/data_pipeline/UU/batch/` | Slurm wrapper and UU profiling job |
-| `src/core/data_pipeline/synthetic/` | `generate_data.py` entry point, currently broken on `main` |
+| `src/core/data_pipeline/synthetic/` | `generate_data.py` entry point; `generate_raw.py` makes the raw tables |
 | `src/shared/check_env.py` | Environment check |
 | `Data/synth/synth_subset_5k/`, `Data/synth/synth_subset_50k/` | Legacy committed synthetic fixtures, not current pipeline input |
 
@@ -95,12 +95,18 @@ PYTHONPATH=src python3 src/shared/check_env.py
 Set `SWED_DATA`, `SWED_WORK`, and `SWED_REF` before running it. The check expects
 `swed_lab_meas_to_snomed.csv` in `SWED_REF` and, if present, `SWED_WORK/out/exclude_lopnr.csv`.
 
-## Synthetic-data status
+## Synthetic data
 
-`src/core/data_pipeline/synthetic/generate_data.py` is the documented entry point, but it is
-broken on `main`: it imports the removed `synthetic/synth_subset_5k.py` and runs the removed
-`data_pipeline/02_build.py`. It also defaults `--ref` to `Data/data_info`, while the tracked
-reference files are in `Docs/data_info`.
+`src/core/data_pipeline/synthetic/generate_data.py` writes one CSV per ED visit. It calls
+`generate_raw.py` for the 10 synthetic raw tables and links the vitals directly; it does not need
+`02_build.py` or the reference maps.
+
+```bash
+python3 src/core/data_pipeline/synthetic/generate_data.py -n 5000 -s 42
+```
+
+The output is `Data/synth/<size>_<seed>_<date>.csv`. Add `--keep-raw` to also write the 10 raw
+tables as CSV beside it.
 
 The committed `Data/synth/synth_subset_5k/` and `synth_subset_50k/` folders are legacy fixtures
 from the pre-refactor generator. The retained built output is
@@ -112,5 +118,5 @@ instructions.
 ## Related documentation
 
 - [`src/core/data_pipeline/PIPELINE.md`](../../src/core/data_pipeline/PIPELINE.md) — authoritative pipeline reference
-- [`Docs/architecture/README.md`](../architecture/README.md) — repository maps and known stale paths
+- [`Docs/architecture/README.md`](../architecture/README.md) — repository maps, legacy notes, and diagram checks
 - [`Docs/archive/data_pipeline_notes_2026-10-26.md`](../archive/data_pipeline_notes_2026-10-26.md) — historical notes

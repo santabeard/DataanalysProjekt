@@ -38,7 +38,7 @@ digraph repo_overview {
         swed_raw [label="Bianca SWED raw\nraw/swed_data/copy_*.parquet", shape=cylinder, fillcolor="#dcfce7", URL="../../src/core/data_pipeline/PIPELINE.md"];
         uu_raw [label="Bianca UU raw\nraw/uu_data/copy_*.parquet", shape=cylinder, fillcolor="#dcfce7", URL="../../src/core/data_pipeline/PIPELINE.md"];
         ref_maps [label="Reference maps\nDocs/data_info/\nSNOMED + unit mappings", shape=note, fillcolor="#fef3c7", URL="../data_info"];
-        synth_subsets [label="Committed synthetic fixtures\nData/synth/synth_subset_5k|50k", shape=folder, fillcolor="#dcfce7", URL="../../Data/synth"];
+        synth_subsets [label="Legacy synthetic fixtures\nData/synth/synth_subset_5k|50k", shape=folder, fillcolor="#dcfce7", URL="../../Data/synth"];
         healthcare [label="Data/healthcare/\nhealthcare_dataset_2_missingness.csv", shape=cylinder, fillcolor="#dcfce7", URL="../../Data/healthcare"];
     }
 
@@ -57,18 +57,8 @@ digraph repo_overview {
         uu_subset [label="UU_subset.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/UU/UU_subset.py"];
         uu_build [label="UU_build_train_clean.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/UU/UU_build_train_clean.py"];
         batch [label="SWED/batch + UU/batch\nSlurm wrappers", shape=folder, fillcolor="#e5e7eb", URL="../../src/core/data_pipeline/SWED/batch"];
+        gen_raw [label="synthetic/generate_raw.py\n10 raw tables", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/synthetic/generate_raw.py"];
         gen_data [label="synthetic/generate_data.py\none CSV per ED visit", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/synthetic/generate_data.py"];
-    }
-
-    subgraph cluster_synth_status {
-        label="Synthetic generator status";
-        style="rounded,dashed";
-        color="#dc2626";
-        fillcolor="#fef2f2";
-        fontname="Helvetica-Bold";
-
-        missing_scripts [label="MISSING on main:\nsynthetic/synth_subset_5k.py\nand data_pipeline/02_build.py", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
-        synth_csv [label="Data/synth/<size>_<seed>_<date>.csv\n(when generator works)", shape=cylinder, fillcolor="#dcfce7", URL="../../Data/synth"];
     }
 
     subgraph cluster_outputs {
@@ -83,6 +73,7 @@ digraph repo_overview {
         uu_interim [label="data/interim/<label>_UU_SUB_*", shape=cylinder, fillcolor="#e9d5ff"];
         uu_train [label="data/train/<label>_uu_train_clean.parquet", shape=cylinder, fillcolor="#e9d5ff"];
         synth_info [label="data/interim/\n<label>_synthetic_info.json", shape=note, fillcolor="#fef3c7"];
+        synth_csv [label="Data/synth/\n<size>_<seed>_<date>.csv", shape=cylinder, fillcolor="#dcfce7", URL="../../Data/synth"];
         built_50k [label="Results/data_pipeline/\nbuilt_synth_subset_50k/", shape=folder, fillcolor="#e9d5ff", URL="../../Results/data_pipeline/built_synth_subset_50k"];
         results_pipeline [label="Results/data_pipeline/\nvalidation_report.csv, scores.csv", shape=folder, fillcolor="#e9d5ff", URL="../../Results/data_pipeline"];
     }
@@ -169,7 +160,6 @@ digraph repo_overview {
         l_data [label="blue = data flow", fillcolor="#dbeafe"];
         l_doc [label="grey dotted = documentation link", fillcolor="#fef3c7"];
         l_branch [label="orange dashed = branch-only", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
-        l_stale [label="red dashed = broken / missing", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
     }
 
     // Imports / calls
@@ -191,6 +181,7 @@ digraph repo_overview {
     run_hosp -> bayes_missing;
     run_hosp -> bayes_missing_h;
     ed_init -> ed_lookup;
+    gen_data -> gen_raw [label="calls main"];
 
     // Data flow
     swed_raw -> swed_subset [color="#2563eb"];
@@ -209,8 +200,7 @@ digraph repo_overview {
     uu_train -> swed_check [color="#2563eb"];
     synth_subsets -> built_50k [color="#6b7280", style="dashed", label="legacy build"];
     built_50k -> results_pipeline [color="#2563eb"];
-    gen_data -> missing_scripts [color="#dc2626", style="dashed", label="requires"];
-    gen_data -> synth_csv [color="#6b7280", style="dashed", label="writes when fixed"];
+    gen_data -> synth_csv [color="#2563eb", label="writes"];
     sim_data -> miss_data [color="#2563eb"];
     run_analysis -> miss_data [color="#2563eb"];
     run_analysis -> miss_results [color="#2563eb"];

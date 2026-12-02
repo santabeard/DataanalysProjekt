@@ -11,8 +11,8 @@ answers depend on how missing vitals are handled.
 ## Architecture and dependencies
 
 The diagrams below are generated from the tracked files on `main`. Solid black edges are imports
-or calls, blue edges are data flow, grey dotted edges are documentation links, orange dashed nodes
-are branch-only modules, and red dashed nodes are broken references.
+or calls, blue edges are data flow, grey dotted edges are documentation links, and orange dashed
+nodes are branch-only modules.
 
 ![Repository and data-flow overview](Docs/architecture/repo-overview.svg)
 
@@ -31,7 +31,7 @@ files, legend, module table, and regeneration commands are in
 ## Repository layout
 
 ```text
-Data/        input data and committed synthetic fixtures
+Data/        input data, committed fixtures, and generated synthetic CSV files
 Docs/        documentation, notebooks, architecture diagrams, and archive
 Results/     generated outputs, tables, and figures
 Tests/       placeholder on main; real tests live on Feat/Evaluation-pipeline
@@ -43,7 +43,7 @@ Project code is grouped under `src/`:
 
 | Folder | What |
 |---|---|
-| `core/data_pipeline/` | Current SWED and UU data pipeline, shared constants, and synthetic-generator entry point |
+| `core/data_pipeline/` | Current SWED and UU data pipeline, shared constants, and synthetic raw/CSV generators |
 | `core/data_pipeline/SWED/` | SWED subset, build, checks, synthetic summary, and Slurm wrappers |
 | `core/data_pipeline/UU/` | UU subset, build, and Slurm wrappers |
 | `core/missingness_detection/` | Missing-data Gibbs sampler and synthetic missingness analysis |
@@ -118,12 +118,20 @@ Check the environment before a Bianca run:
 PYTHONPATH=src python3 src/shared/check_env.py
 ```
 
-### Synthetic data status
+### Synthetic data
 
-`src/core/data_pipeline/synthetic/generate_data.py` is **not runnable on `main`**. It imports the
-removed `synthetic/synth_subset_5k.py` and runs the removed `data_pipeline/02_build.py`. The
-committed `Data/synth/synth_subset_5k/` and `Data/synth/synth_subset_50k/` folders are legacy
-pre-refactor fixtures; no current script on `main` consumes them directly. See
+`src/core/data_pipeline/synthetic/generate_data.py` makes a synthetic SWED CSV with one row per ED
+visit. It calls `synthetic/generate_raw.py` for the 10 raw tables, then links the synthetic vitals
+to visits directly; it does not need `02_build.py` or the reference maps.
+
+```bash
+python3 src/core/data_pipeline/synthetic/generate_data.py -n 5000 -s 42
+```
+
+Add `--keep-raw` to also write the 10 raw tables as CSV next to the result. The output is
+`Data/synth/<size>_<seed>_<date>.csv`, e.g. `Data/synth/5K_42_2026-12-02.csv`. The committed
+`Data/synth/synth_subset_5k/` and `Data/synth/synth_subset_50k/` folders are legacy pre-refactor
+fixtures; the current generator does not read or overwrite them. See
 [`Docs/data/synth_subset_5k.md`](Docs/data/synth_subset_5k.md) and
 [`Docs/architecture/README.md`](Docs/architecture/README.md) for details.
 

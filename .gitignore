@@ -34,6 +34,8 @@ src/resources/ed_atlas.zip
 
 Data/local/
 Data/data_info/
+Data/synth/*.csv
+Data/synth/*_*_????-??-??/
 archive
 
 # --- run artefacts -------------------------------------------------------
