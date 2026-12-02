@@ -1,12 +1,17 @@
 # synth_subset_50k
 
-Synthetic version of `subset/` (the output of `01_subset.py`) for **50,000 made-up patients**.
-Made by `src/core/data_pipeline/synthetic/synth_subset_50k.py` (same generator as the 5k set, seed 20261104).
-No real rows: use it to test code, not findings.
+> **Legacy fixture (pre-refactor).** This synthetic subset was made by the removed
+> `src/core/data_pipeline/synthetic/synth_subset_50k.py` generator and was intended for the
+> removed `02_build.py` pipeline. Neither script exists on `main`. The files are retained for
+> reference; no current script on `main` produces or consumes them directly.
+
+Synthetic version of the old SWED `subset/` output for **50,000 made-up patients** (same generator
+as the 5k set, seed 20261104). No real rows: use it to test code, not findings.
 
 ## Files
 
-Same file names, columns and types as the real subset (checked against `data_info/swed_profile.txt`).
+Same file names, columns, and types as the old real subset (checked against
+`Docs/data_info/swed_profile.txt`).
 
 | File | Rows |
 |---|---|
@@ -20,7 +25,7 @@ Same file names, columns and types as the real subset (checked against `data_inf
 | `sos_patreg_diag_long.parquet` | 3,359,821 |
 | `sos_deathreg_wide.parquet` | 5,388 deaths |
 | `sos_deathreg_diag_long.parquet` | 22,748 |
-| `out/vitals_snomed_map.csv` | tells `02_build.py` which V is which vital |
+| `out/vitals_snomed_map.csv` | old mapping consumed by the removed `02_build.py` |
 
 ## Made-up names
 
@@ -37,12 +42,13 @@ Same file names, columns and types as the real subset (checked against `data_inf
 - **Made up:** value distributions; death depends only on age; vitals shift in the 30 days before a death (lower BP, higher pulse, ...) so models have a signal to find.
 - **Differs from the real data:** fewer lab rows (one panel per visit), ~11% deaths instead of ~13%, no real correlations.
 
-## Run the pipeline on it
+## Current status
 
-From the repository root:
-
-```bash
-SWED_DATA=Data/synth/synth_subset_50k SWED_OUT=Results/data_pipeline SWED_REF=/path/to/data_info \
-  python src/core/data_pipeline/02_build.py
-# -> Results/data_pipeline/built_synth_subset_50k/
-```
+- The retained legacy build output is
+  `Results/data_pipeline/built_synth_subset_50k/`; it was produced by the removed pre-refactor
+  pipeline.
+- The current pipeline starts from `raw/swed_data/copy_*.parquet` and writes its own
+  `<label>_SUB_*` files under `SWED_INTERIM`; it does not read this fixture folder.
+- The old build command (`02_build.py`) and synthetic generator are not available on `main`.
+- See [`Docs/architecture/README.md`](../architecture/README.md) and
+  [`Docs/data_pipeline/README.md`](../data_pipeline/README.md) for the current pipeline.

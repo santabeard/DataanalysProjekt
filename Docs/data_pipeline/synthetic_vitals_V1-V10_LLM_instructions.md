@@ -1,5 +1,11 @@
 # Synthetic vital signs V1–V10: LLM instructions
 
+> **Historical archive.** This prompt was written for the pre-refactor synthetic generator and
+> targets files such as `synth_danderyd_lab_meas.parquet` that are not produced on `main`.
+> It is kept as design provenance, not as a current pipeline instruction. See
+> [`Docs/archive/data_pipeline_notes_2026-10-26.md`](../archive/data_pipeline_notes_2026-10-26.md)
+> and [`src/core/data_pipeline/PIPELINE.md`](../../src/core/data_pipeline/PIPELINE.md).
+
 Generate vital-sign rows for the synthetic `synth_danderyd_lab_meas.parquet` file. The real source is `ehr_danderyd_lab_meas.parquet` (16,599,550 rows, Danderyd and Södersjukhuset). This document covers the ten most common vital-sign terms, V1–V10. Lab results such as B-Hemoglobin and P-CRP are out of scope.
 
 Each number below has an evidence tag:

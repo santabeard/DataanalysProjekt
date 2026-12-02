@@ -5,6 +5,11 @@ This document defines the metrics used for posterior-aware evaluation of:
 - **Diagnosis risk**: multi-label diagnosis-code presence linked to the index ED visit.
 - **Patient risk**: 30-day mortality from the patient's first ED visit.
 
+> **Implementation status:** these definitions are tracked on `main`, but the orchestrated
+> evaluation code that computes them (`evaluation/evaluator.py`, `evaluation/metrics.py`,
+> `evaluation/plots.py`, `evaluation/posterior.py`, `evaluation/calibration_slope.py`, and
+> `src/orchestrator.py`) is on `Feat/Evaluation-pipeline`, not on `main`.
+
 Let:
 
 - $s=1,\dots,S$ index posterior draws.

@@ -1,0 +1,285 @@
+digraph repo_dependencies {
+    graph [
+        rankdir=LR,
+        splines=true,
+        compound=true,
+        nodesep=0.22,
+        ranksep=0.45,
+        fontname="Helvetica",
+        fontsize=18,
+        labelloc="t",
+        label="DataanalysProjekt - module, data, and documentation dependencies",
+        bgcolor="#ffffff"
+    ];
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="Helvetica",
+        fontsize=9,
+        color="#6b7280",
+        fillcolor="#f3f4f6",
+        margin="0.08,0.05"
+    ];
+    edge [
+        fontname="Helvetica",
+        fontsize=8,
+        color="#374151",
+        penwidth=1.1,
+        arrowsize=0.65
+    ];
+
+    subgraph cluster_sources {
+        label="Sources and reference data";
+        style="rounded,filled";
+        color="#9ca3af";
+        fillcolor="#f9fafb";
+        fontname="Helvetica-Bold";
+
+        swed_raw [label="raw/swed_data/\ncopy_*.parquet", shape=cylinder, fillcolor="#dcfce7"];
+        uu_raw [label="raw/uu_data/\ncopy_*.parquet", shape=cylinder, fillcolor="#dcfce7"];
+        ref_swed [label="Docs/data_info/\nswed_lab_meas_to_snomed.csv", shape=note, fillcolor="#fef3c7", URL="../data_info/swed_lab_meas_to_snomed.csv"];
+        ref_complaints [label="Docs/data_info/\ncomplaints_combined.csv", shape=note, fillcolor="#fef3c7", URL="../data_info/complaints_combined.csv"];
+        synth_subsets [label="Data/synth/\nsynth_subset_5k|50k", shape=folder, fillcolor="#dcfce7", URL="../../Data/synth"];
+        healthcare [label="Data/healthcare/\nhealthcare_dataset_2_missingness.csv", shape=cylinder, fillcolor="#dcfce7", URL="../../Data/healthcare"];
+    }
+
+    subgraph cluster_pipeline {
+        label="Current data pipeline (src/core/data_pipeline)";
+        style="rounded,filled";
+        color="#2563eb";
+        fillcolor="#eff6ff";
+        fontname="Helvetica-Bold";
+
+        common [label="common.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/common.py"];
+        swed_subset [label="SWED/SWED_subset.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/SWED/SWED_subset.py"];
+        swed_build [label="SWED/SWED_build_train_clean.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/SWED/SWED_build_train_clean.py"];
+        swed_check [label="SWED/SWED_check_train_clean.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/SWED/SWED_check_train_clean.py"];
+        swed_info [label="SWED/SWED_synthetic_info.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/SWED/SWED_synthetic_info.py"];
+        uu_subset [label="UU/UU_subset.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/UU/UU_subset.py"];
+        uu_build [label="UU/UU_build_train_clean.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/UU/UU_build_train_clean.py"];
+        batch_swed [label="SWED/batch/*.sbatch", shape=folder, fillcolor="#e5e7eb", URL="../../src/core/data_pipeline/SWED/batch"];
+        batch_uu [label="UU/batch/*.sbatch", shape=folder, fillcolor="#e5e7eb", URL="../../src/core/data_pipeline/UU/batch"];
+        gen_data [label="synthetic/generate_data.py", fillcolor="#dbeafe", URL="../../src/core/data_pipeline/synthetic/generate_data.py"];
+    }
+
+    subgraph cluster_outputs {
+        label="Data and result artifacts";
+        style="rounded,filled";
+        color="#7c3aed";
+        fillcolor="#f5f3ff";
+        fontname="Helvetica-Bold";
+
+        swed_interim [label="data/interim/\n<label>_SUB_*", shape=cylinder, fillcolor="#e9d5ff"];
+        swed_train [label="data/train/\n<label>_train_clean.parquet", shape=cylinder, fillcolor="#e9d5ff"];
+        uu_interim [label="data/interim/\n<label>_UU_SUB_*", shape=cylinder, fillcolor="#e9d5ff"];
+        uu_train [label="data/train/\n<label>_uu_train_clean.parquet", shape=cylinder, fillcolor="#e9d5ff"];
+        synth_info [label="data/interim/\n<label>_synthetic_info.json", shape=note, fillcolor="#fef3c7"];
+        synth_csv [label="Data/synth/\n<size>_<seed>_<date>.csv", shape=cylinder, fillcolor="#dcfce7", URL="../../Data/synth"];
+        built_50k [label="Results/data_pipeline/\nbuilt_synth_subset_50k/", shape=folder, fillcolor="#e9d5ff", URL="../../Results/data_pipeline/built_synth_subset_50k"];
+        results_pipeline [label="Results/data_pipeline/\nvalidation_report.csv, scores.csv", shape=folder, fillcolor="#e9d5ff", URL="../../Results/data_pipeline"];
+    }
+
+    subgraph cluster_missing {
+        label="Missingness detection";
+        style="rounded,filled";
+        color="#0891b2";
+        fillcolor="#ecfeff";
+        fontname="Helvetica-Bold";
+
+        bayes_missing [label="missingness_detection/\nbayes_missing.py", fillcolor="#cffafe", URL="../../src/core/missingness_detection/bayes_missing.py"];
+        sim_data [label="missingness_detection/\nsimulate_data.py", fillcolor="#cffafe", URL="../../src/core/missingness_detection/simulate_data.py"];
+        run_analysis [label="missingness_detection/\nrun_analysis.py", fillcolor="#cffafe", URL="../../src/core/missingness_detection/run_analysis.py"];
+        miss_data [label="Data/missingness_detection/\nsynthetic_ehr*.csv, truth.json", shape=cylinder, fillcolor="#e9d5ff", URL="../../Data/missingness_detection"];
+        miss_results [label="Results/missingness_detection/", shape=folder, fillcolor="#e9d5ff", URL="../../Results/missingness_detection"];
+    }
+
+    subgraph cluster_hospital {
+        label="Hospital / missingness comparison";
+        style="rounded,filled";
+        color="#0d9488";
+        fillcolor="#f0fdfa";
+        fontname="Helvetica-Bold";
+
+        sim_hosp [label="evaluation/simulate_hospital.py", fillcolor="#ccfbf1", URL="../../src/evaluation/simulate_hospital.py"];
+        bayes_missing_h [label="evaluation/bayes_missing_h.py", fillcolor="#ccfbf1", URL="../../src/evaluation/bayes_missing_h.py"];
+        run_hosp [label="evaluation/run_hospital_comparison.py", fillcolor="#ccfbf1", URL="../../src/evaluation/run_hospital_comparison.py"];
+        hosp_data [label="Data/evaluation/data_h/\nsynthetic_hospital*.csv, truth_h.json", shape=cylinder, fillcolor="#e9d5ff"];
+        hosp_results [label="Results/evaluation/results_h/", shape=folder, fillcolor="#e9d5ff"];
+    }
+
+    subgraph cluster_branch {
+        label="Branch-only modules: Feat/Evaluation-pipeline";
+        style="rounded,dashed";
+        color="#f97316";
+        fillcolor="#fff7ed";
+        fontname="Helvetica-Bold";
+
+        orchestrator [label="src/orchestrator.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        evaluator [label="evaluation/evaluator.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        metrics [label="evaluation/metrics.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        plots [label="evaluation/plots.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        posterior [label="evaluation/posterior.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        calib [label="evaluation/calibration_slope.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        models [label="shared/models.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        sampling [label="shared/sampling.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        test_eval [label="Tests/test_evaluator.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        test_orch [label="Tests/test_orchestrator.py", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        branch_results [label="Results/evaluation/\nscoreboards, calibration, ROC", shape=folder, fillcolor="#ffedd5", color="#f97316", style="rounded,dashed", URL="../../Results/evaluation"];
+    }
+
+    subgraph cluster_resources {
+        label="ED Atlas resources";
+        style="rounded,filled";
+        color="#9333ea";
+        fillcolor="#faf5ff";
+        fontname="Helvetica-Bold";
+
+        ed_init [label="resources/ed_atlas/\n__init__.py", fillcolor="#f3e8ff", URL="../../src/resources/ed_atlas/__init__.py"];
+        ed_lookup [label="resources/ed_atlas/\n_lookup.py", fillcolor="#f3e8ff", URL="../../src/resources/ed_atlas/_lookup.py"];
+        ed_convert [label="resources/ed_atlas/\nconvert_traces.py", fillcolor="#f3e8ff", URL="../../src/resources/ed_atlas/convert_traces.py"];
+        ed_npz [label="resources/ed_atlas/data/\n*.npz posteriors", shape=cylinder, fillcolor="#e9d5ff", URL="../../src/resources/ed_atlas/data"];
+        ed_grid [label="src/resources/\natlas_*_logitnormals.parquet", shape=cylinder, fillcolor="#e9d5ff"];
+        ed_cache [label="~/.cache/ed_atlas/\nprediction grids", shape=cylinder, fillcolor="#e9d5ff"];
+    }
+
+    subgraph cluster_docs {
+        label="Documentation and tests on main";
+        style="rounded,filled";
+        color="#ca8a04";
+        fillcolor="#fffbeb";
+        fontname="Helvetica-Bold";
+
+        readme [label="README.md", shape=note, fillcolor="#fef3c7", URL="../../README.md"];
+        arch_md [label="Docs/architecture/README.md", shape=note, fillcolor="#fef3c7", URL="README.md"];
+        pipeline_md [label="src/core/data_pipeline/\nPIPELINE.md", shape=note, fillcolor="#fef3c7", URL="../../src/core/data_pipeline/PIPELINE.md"];
+        data_pipeline_md [label="Docs/data_pipeline/\nREADME.md", shape=note, fillcolor="#fef3c7", URL="../data_pipeline/README.md"];
+        missing_md [label="Docs/missingness_detection/\nREADME.md", shape=note, fillcolor="#fef3c7", URL="../missingness_detection/README.md"];
+        metrics_md [label="Docs/evaluation/METRICS.md", shape=note, fillcolor="#fef3c7", URL="../evaluation/METRICS.md"];
+        flow_md [label="Docs/evaluation/FLOW.md\n(branch-only)", shape=note, fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        ed_md [label="src/resources/ed_atlas/\nREADME.md", shape=note, fillcolor="#fef3c7", URL="../../src/resources/ed_atlas/README.md"];
+        notebooks [label="Docs/notebooks/", shape=folder, fillcolor="#fef3c7", URL="../notebooks"];
+        tests_placeholder [label="Tests/.gitkeep\nplaceholder on main", shape=note, fillcolor="#fef3c7", URL="../../Tests/.gitkeep"];
+        archive [label="Docs/archive/\npre-refactor notes", shape=note, fillcolor="#fef3c7", URL="../archive"];
+    }
+
+    subgraph cluster_stale {
+        label="Broken reference on main";
+        style="rounded,dashed";
+        color="#dc2626";
+        fillcolor="#fef2f2";
+        fontname="Helvetica-Bold";
+
+        missing_generator [label="MISSING:\nsynthetic/synth_subset_5k.py", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
+        missing_build [label="MISSING:\ndata_pipeline/02_build.py", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
+    }
+
+    subgraph cluster_legend {
+        label="Legend";
+        style="rounded";
+        color="#d1d5db";
+        fillcolor="#ffffff";
+        fontname="Helvetica-Bold";
+
+        l_import [label="solid black = import / call", fillcolor="#f3f4f6"];
+        l_data [label="blue = data flow", fillcolor="#dbeafe"];
+        l_doc [label="grey dotted = documentation link", fillcolor="#fef3c7"];
+        l_branch [label="orange dashed = branch-only", fillcolor="#ffedd5", color="#f97316", style="rounded,dashed"];
+        l_stale [label="red dashed = broken / missing", fillcolor="#fee2e2", color="#dc2626", style="rounded,dashed"];
+    }
+
+    // ---------------------------------------------------------------- imports
+    swed_subset -> common;
+    swed_build -> common;
+    swed_check -> common;
+    swed_info -> common;
+    uu_subset -> common;
+    uu_subset -> swed_subset [label="size_label"];
+    uu_build -> common;
+    uu_build -> swed_build [label="shared rules"];
+    batch_swed -> swed_subset;
+    batch_swed -> swed_build;
+    batch_swed -> swed_check;
+    batch_uu -> uu_subset;
+    batch_uu -> uu_build;
+    batch_uu -> swed_check;
+
+    run_analysis -> bayes_missing;
+    sim_hosp -> sim_data;
+    bayes_missing_h -> bayes_missing;
+    run_hosp -> bayes_missing;
+    run_hosp -> bayes_missing_h;
+
+    ed_init -> ed_lookup;
+
+    // ---------------------------------------------------------------- data flow
+    swed_raw -> swed_subset [color="#2563eb"];
+    uu_raw -> uu_subset [color="#2563eb"];
+    ref_swed -> swed_subset [color="#2563eb"];
+    ref_complaints -> uu_subset [color="#2563eb"];
+    swed_subset -> swed_interim [color="#2563eb"];
+    swed_interim -> swed_build [color="#2563eb"];
+    swed_build -> swed_train [color="#2563eb"];
+    swed_train -> swed_check [color="#2563eb"];
+    swed_train -> swed_info [color="#2563eb"];
+    swed_info -> synth_info [color="#2563eb"];
+    uu_subset -> uu_interim [color="#2563eb"];
+    uu_interim -> uu_build [color="#2563eb"];
+    uu_build -> uu_train [color="#2563eb"];
+    uu_train -> swed_check [color="#2563eb"];
+    synth_subsets -> built_50k [color="#6b7280", style="dashed", label="legacy build"];
+    built_50k -> results_pipeline [color="#2563eb"];
+    gen_data -> missing_generator [color="#dc2626", style="dashed", label="imports"];
+    gen_data -> missing_build [color="#dc2626", style="dashed", label="runs"];
+    gen_data -> synth_csv [color="#6b7280", style="dashed", label="writes when fixed"];
+    sim_data -> miss_data [color="#2563eb"];
+    run_analysis -> miss_data [color="#2563eb"];
+    run_analysis -> miss_results [color="#2563eb"];
+    sim_hosp -> hosp_data [color="#2563eb"];
+    run_hosp -> hosp_data [color="#2563eb"];
+    run_hosp -> hosp_results [color="#2563eb"];
+    ed_lookup -> ed_npz [color="#2563eb"];
+    ed_lookup -> ed_cache [color="#2563eb"];
+    ed_convert -> ed_npz [color="#2563eb"];
+    ed_convert -> ed_grid [color="#2563eb"];
+
+    // ---------------------------------------------------------------- branch-only imports
+    orchestrator -> gen_data [color="#f97316", style="dashed"];
+    orchestrator -> evaluator [color="#f97316", style="dashed"];
+    orchestrator -> sampling [color="#f97316", style="dashed"];
+    sampling -> models [color="#f97316", style="dashed"];
+    evaluator -> sampling [color="#f97316", style="dashed"];
+    evaluator -> metrics [color="#f97316", style="dashed"];
+    evaluator -> plots [color="#f97316", style="dashed"];
+    calib -> metrics [color="#f97316", style="dashed"];
+    calib -> plots [color="#f97316", style="dashed"];
+    posterior -> bayes_missing [color="#f97316", style="dashed"];
+    test_eval -> evaluator [color="#f97316", style="dashed"];
+    test_eval -> calib [color="#f97316", style="dashed"];
+    test_eval -> plots [color="#f97316", style="dashed"];
+    test_orch -> orchestrator [color="#f97316", style="dashed"];
+    test_orch -> gen_data [color="#f97316", style="dashed"];
+    synth_csv -> orchestrator [color="#f97316", style="dashed"];
+    evaluator -> branch_results [color="#f97316", style="dashed"];
+    orchestrator -> branch_results [color="#f97316", style="dashed"];
+
+    // ---------------------------------------------------------------- docs
+    readme -> arch_md [color="#6b7280", style="dotted"];
+    readme -> pipeline_md [color="#6b7280", style="dotted"];
+    arch_md -> pipeline_md [color="#6b7280", style="dotted"];
+    arch_md -> missing_md [color="#6b7280", style="dotted"];
+    arch_md -> metrics_md [color="#6b7280", style="dotted"];
+    arch_md -> ed_md [color="#6b7280", style="dotted"];
+    data_pipeline_md -> pipeline_md [color="#6b7280", style="dotted"];
+    archive -> data_pipeline_md [color="#6b7280", style="dotted", label="superseded by"];
+    pipeline_md -> common [color="#6b7280", style="dotted"];
+    missing_md -> bayes_missing [color="#6b7280", style="dotted"];
+    metrics_md -> metrics [color="#6b7280", style="dotted"];
+    flow_md -> orchestrator [color="#f97316", style="dashed"];
+    ed_md -> ed_init [color="#6b7280", style="dotted"];
+    notebooks -> miss_data [color="#6b7280", style="dotted"];
+    notebooks -> hosp_data [color="#6b7280", style="dotted"];
+    notebooks -> healthcare [color="#6b7280", style="dotted"];
+    notebooks -> built_50k [color="#6b7280", style="dotted"];
+    notebooks -> branch_results [color="#6b7280", style="dotted"];
+    tests_placeholder -> test_eval [color="#6b7280", style="dotted", label="branch replaces"];
+}
