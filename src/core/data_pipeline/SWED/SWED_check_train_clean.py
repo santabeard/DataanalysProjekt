@@ -11,31 +11,21 @@ from pathlib import Path
 
 import pandas as pd
 
-# --- make shared pipeline modules importable from any working directory ---
+# --- find src/ so shared.* and core.* can be imported (folders: shared/paths.py) ---
 import sys as _sys
 from pathlib import Path as _Path
-_PR = _Path(__file__).resolve().parents[1]  # src/core/data_pipeline/
-for _d in (_PR, _PR / "SWED"):
-    if str(_d) not in _sys.path:
-        _sys.path.insert(0, str(_d))
-# --------------------------------------------------------------------------
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.data import train_clean_path  # noqa: E402
+from shared.paths import TRAIN  # noqa: E402
+from functools import partial  # noqa: E402
 
-from common import TRAIN
+from shared.report import check  # noqa: E402
 
 arg = sys.argv[1] if len(sys.argv) > 1 else "500K"
-if arg.endswith(".parquet"):
-    path = Path(arg)
-else:
-    path = (Path(sys.argv[2]) if len(sys.argv) > 2 else TRAIN) / f"{arg}_train_clean.parquet"
+path = train_clean_path(arg, "SWED", Path(sys.argv[2]) if len(sys.argv) > 2 else TRAIN)  # a bare label is SWED
 df = pd.read_parquet(path)
 failed = []
-
-
-def check(name, ok):
-    print(f"[{'OK  ' if ok else 'FAIL'}] {name}")
-    if not ok:
-        failed.append(name)
-
+check = partial(check, failed=failed)  # every check below records its name here when it fails
 
 print(f"rows: {len(df):,}  visits: {df['ed_visit_id'].nunique():,}  columns: {len(df.columns)}")
 

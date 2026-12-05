@@ -14,15 +14,14 @@ set -euo pipefail
 module load python_ML_packages/3.9.5-cpu
 cd "$SLURM_SUBMIT_DIR"
 
-# common.py lives in the pipeline root; the shared SWED modules in SWED/.
-# Put both on PYTHONPATH so the inline `-c` helpers below resolve them too.
+# The scripts find src/ themselves; the inline `-c` helpers below need it on PYTHONPATH.
 PIPELINE_ROOT="$(cd "$SLURM_SUBMIT_DIR/.." && pwd)"
-export PYTHONPATH="$PIPELINE_ROOT:$PIPELINE_ROOT/SWED:${PYTHONPATH:-}"
+export PYTHONPATH="$(cd "$PIPELINE_ROOT/../.." && pwd):${PYTHONPATH:-}"   # src/
 
 N="${1:-100000}"
-LABEL=$(python3 -c "from SWED_subset import size_label; print(size_label($N))")
+LABEL=$(python3 -c "from shared.data import size_label; print(size_label($N))")
 
 python3 UU_subset.py --n "$N"
 python3 UU_build_train_clean.py --label "$LABEL"
-TRAIN_DIR=$(python3 -c "from common import TRAIN; print(TRAIN)")
+TRAIN_DIR=$(python3 -c "from shared.paths import TRAIN; print(TRAIN)")
 python3 "$PIPELINE_ROOT/SWED/SWED_check_train_clean.py" "$TRAIN_DIR/${LABEL}_uu_train_clean.parquet"

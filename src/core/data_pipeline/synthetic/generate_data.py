@@ -36,10 +36,18 @@ from pathlib import Path
 
 import pandas as pd
 
-HERE = Path(__file__).resolve().parent              # src/core/data_pipeline/synthetic
-REPO_ROOT = HERE.parents[3]
-RAW_GENERATOR = HERE / "generate_raw.py"
-DEFAULT_OUT = REPO_ROOT / "Data" / "synth"
+# --- find src/ so shared.* can be imported (folders: shared/paths.py) ---
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.data import size_label  # noqa: E402
+from shared.paths import SIM_DATA  # noqa: E402
+
+HERE = Path(__file__).resolve().parent              # this script's own helpers sit next to it
+BUILD_SCRIPT = HERE.parent / "02_build.py"
+DEFAULT_OUT = SIM_DATA / "synth"
+DEFAULT_REF = SIM_DATA / "data_info"
+LAB_MAPS = ["swed_lab_meas_to_snomed.csv", "lab_unit_normalization_07sep2026.csv"]
 MAIN_VITALS = ["body_temp", "systolic_bp", "pulse_rate"]  # the 3 vitals the models use
 VISIT_BEFORE_MIN = 60
 VISIT_FALLBACK_MIN = 24 * 60
@@ -47,11 +55,6 @@ PLAUSIBLE = {
     "systolic_bp": (40, 300), "diastolic_bp": (20, 200), "pulse_rate": (20, 250),
     "resp_rate": (3, 80), "body_temp": (30, 44), "spo2": (50, 100), "consciousness": (1, 8),
 }
-
-
-def size_label(n: int) -> str:
-    """15000 -> '15K', 2500 -> '2.5K', 800 -> '800'."""
-    return f"{n / 1000:g}K" if n >= 1000 else str(n)
 
 
 def file_name(n_patients: int, seed: int, day: date | None = None) -> str:

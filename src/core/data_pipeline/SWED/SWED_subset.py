@@ -30,16 +30,14 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-# --- make shared pipeline modules importable from any working directory ---
+# --- find src/ so shared.* and core.* can be imported (folders: shared/paths.py) ---
 import sys as _sys
 from pathlib import Path as _Path
-_PR = _Path(__file__).resolve().parents[1]  # src/core/data_pipeline/
-for _d in (_PR, _PR / "SWED"):
-    if str(_d) not in _sys.path:
-        _sys.path.insert(0, str(_d))
-# --------------------------------------------------------------------------
-
-from common import DATA, INTERIM, RAW_PREFIX, REF, VITAL_SNOMED, WORK, guard_output, log, raw_table
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from core.data_pipeline.common import RAW_PREFIX, raw_table  # noqa: E402
+from shared.data import VITAL_SNOMED, atomic_write, guard_output, sample_patients, size_label  # noqa: E402
+from shared.paths import DATA, INTERIM, REF, WORK  # noqa: E402
+from shared.report import log  # noqa: E402
 
 
 def find_tables():
@@ -48,12 +46,8 @@ def find_tables():
     return [f.name[len(RAW_PREFIX):-len(".parquet")] for f in files]
 
 
-def size_label(n):
-    """100000 -> '100K', 500 -> '500', 1500 -> '1500'. Exact, so two sizes never share a label."""
-    return f"{n // 1000}K" if n % 1000 == 0 else str(n)
-
-
-def sample_patients(n, seed):
+def sample_swed_patients(n, seed):
+    """n patients of swed_ed_core, test patients (out/exclude_lopnr.csv) left out."""
     ids = pc.unique(pq.read_table(raw_table("swed_ed_core"), columns=["lopnr_swed"])["lopnr_swed"].drop_null())
     ids = ids.to_numpy().astype(float)
     exclude_csv = WORK / "out" / "exclude_lopnr.csv"  # test patients (Tolvan etc.)
@@ -61,9 +55,7 @@ def sample_patients(n, seed):
         ids = ids[~np.isin(ids, pd.read_csv(exclude_csv)["lopnr_swed"].astype(float))]
     else:
         log(f"WARNING: {exclude_csv} not found; test patients are NOT excluded")
-    if n > len(ids):
-        sys.exit(f"asked for {n} patients but only {len(ids)} exist")
-    return np.sort(np.random.default_rng(seed).choice(ids, size=n, replace=False))
+    return sample_patients(ids, n, seed)
 
 
 def vital_term_map():
@@ -84,9 +76,9 @@ def subset_table(name, ids, dst, terms, snomed_ids):
     if add_snomed:
         schema = schema.append(pa.field("vitals_snomed", pa.string()))
 
-    tmp = dst.with_suffix(".tmp")
     kept = n_vitals = 0
-    with pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
+    # only a finished table gets its final name, so reruns can skip it
+    with atomic_write(dst) as tmp, pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
         for batch in pf.iter_batches(batch_size=2_000_000):
             # cast so tables storing lopnr_swed as integers match the float sample IDs too
             batch = batch.filter(pc.is_in(batch.column("lopnr_swed").cast(pa.float64()), value_set=ids))
@@ -98,7 +90,6 @@ def subset_table(name, ids, dst, terms, snomed_ids):
                 batch = pa.RecordBatch.from_arrays(batch.columns + [vitals_snomed], schema=schema)
             writer.write_batch(batch)
             kept += batch.num_rows
-    tmp.rename(dst)  # only a finished table gets its final name, so reruns can skip it
     log(f"{name}: kept {kept:,} of {pf.metadata.num_rows:,} rows"
         + (f", {n_vitals:,} of them vitals (vitals_snomed set)" if add_snomed else ""))
 
@@ -128,7 +119,7 @@ def main():
         picked = pd.read_csv(ids_csv)["lopnr_swed"].to_numpy(dtype=float)
         log(f"reusing {len(picked):,} patients from {ids_csv}")
     else:
-        picked = sample_patients(args.n, args.seed)
+        picked = sample_swed_patients(args.n, args.seed)
         pd.DataFrame({"lopnr_swed": picked}).to_csv(ids_csv, index=False)
         log(f"sampled {len(picked):,} patients (seed {args.seed}) -> {ids_csv.name}")
 

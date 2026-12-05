@@ -12,6 +12,10 @@ They describe deleted scripts and are not current instructions.
 
 | Where | What |
 |---|---|
+| `src/core/data_pipeline/01`–`07` `*.py` / `*.sbatch`, `build_and_stats.sbatch` (environment check: `src/tools/check_env.py`) | The pipeline, flat as in `scripts/` on Bianca: subset, build, export stats, synthesize, then the models. Each sbatch file sits next to its script. |
+| `Data/data_info/` | Documentation of the real data: variable lists, the column profile, lab/SNOMED mappings. Not in git; supply via `SWED_REF`. |
+| `Docs/notebooks/data_pipeline/` | `swed_tasks.ipynb` (supervisor's tasks) and `explore_built.ipynb` (a look at the built cohort). |
+| `src/core/data_pipeline/synthetic/` | Synthetic-data generators: `synth_subset_5k.py` / `synth_subset_50k.py` (fake `subset/` with made-up names) and `make_synthetic_swed.py` (older raw-extract generator). Local output goes under `Data/local/synth/`. |
 | `src/core/data_pipeline/common.py` | Shared paths, SNOMED vital map, UU measurement map, and raw-output guard |
 | `src/core/data_pipeline/SWED/` | `SWED_subset.py`, `SWED_build_train_clean.py`, `SWED_check_train_clean.py`, `SWED_synthetic_info.py` |
 | `src/core/data_pipeline/SWED/batch/` | Slurm wrappers for the SWED subset and build |
