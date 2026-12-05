@@ -40,11 +40,16 @@ from sklearn.experimental import enable_iterative_imputer  # noqa: F401
 from sklearn.impute import IterativeImputer
 from sklearn.linear_model import BayesianRidge, LogisticRegression
 
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.paths import ROOT as REPO_ROOT  # noqa: E402
+from shared.report import INK, INK2, SURF, style_axes  # noqa: E402
+from shared.stats import auroc, calibration, log_loss  # noqa: E402
 from core.missingness_detection import bayes_missing as bm
-from evaluation import bayes_missing_h as bh
+from evaluation.simulation import bayes_missing_h as bh
 
 warnings.filterwarnings("ignore")
-REPO_ROOT = Path(__file__).resolve().parents[2]
 LOG_VARS = ("glucose", "lactate", "creatinine", "wbc")
 LEVELS = [0.0, 0.25, 0.5]
 SIT = ["As recorded", "25% more deleted", "50% more deleted"]
@@ -65,39 +70,12 @@ MODELS = {   # key: (family, short name, prediction model, missing-data handling
     "G2": ("Standard", "Boosting · MICE", "Gradient boosting", "MICE imputation", None),
 }
 FAM_COLOR = {"Bayesian": "#2a78d6", "Standard": "#eb6834"}
-INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e6e5e1", "#fcfcfb"
 
 
 # ----------------------------------------------------------------------------- metrics
-def auc_cols(R, Y):
-    rk = rankdata(R, axis=0)
-    n1 = Y.sum(0)
-    return ((rk * Y).sum(0) - n1 * (n1 + 1) / 2) / (n1 * (len(Y) - n1))
-
-
-def logloss(R, Y):
-    R = np.clip(R, 1e-6, 1 - 1e-6)
-    return -(Y * np.log(R) + (1 - Y) * np.log(1 - R)).mean()
-
-
-def recalibrate(p, y):
-    p = np.clip(p, 1e-6, 1 - 1e-6)
-    x = np.log(p / (1 - p))
-    D = np.column_stack([np.ones_like(x), x])
-    b = np.array([0.0, 1.0])
-    for _ in range(30):
-        pr = 1 / (1 + np.exp(-D @ b))
-        H = (D * (pr * (1 - pr))[:, None]).T @ D + 1e-8 * np.eye(2)
-        step = np.linalg.solve(H, D.T @ (y - pr))
-        b += step
-        if np.abs(step).max() < 1e-8:
-            break
-    return b[1], b[0]
-
-
 def evaluate(R, Y, lac_miss, nolabs):
-    r = dict(AUC=auc_cols(R, Y).mean(), LogLoss=logloss(R, Y), Brier=((R - Y) ** 2).mean())
-    r["CalSlope"], r["CalIntercept"] = recalibrate(R.ravel(), Y.ravel())
+    r = dict(AUC=auroc(Y, R).mean(), LogLoss=log_loss(Y, R, eps=1e-6), Brier=((R - Y) ** 2).mean())
+    r["CalIntercept"], r["CalSlope"] = calibration(Y.ravel(), np.clip(R.ravel(), 1e-6, 1 - 1e-6), max_iter=30, ridge=1e-8)
     r["CITL"] = R.mean() - Y.mean()
     r["Gap_lactate_missing"] = R[lac_miss].sum(1).mean() - Y[lac_miss].sum(1).mean()
     r["Gap_no_labs"] = R[nolabs].sum(1).mean() - Y[nolabs].sum(1).mean() if nolabs.any() else np.nan
@@ -111,8 +89,8 @@ def bootstrap(Rd, Y, B=300, seed=0):
     for b in range(B):
         i = rng.integers(0, n, n)
         for k, R in Rd.items():
-            out[k]["AUC"][b] = auc_cols(R[i], Y[i]).mean()
-            out[k]["LogLoss"][b] = logloss(R[i], Y[i])
+            out[k]["AUC"][b] = auroc(Y[i], R[i]).mean()
+            out[k]["LogLoss"][b] = log_loss(Y[i], R[i], eps=1e-6)
     return out
 
 
@@ -148,19 +126,6 @@ def standard_models(Ztr, Xtr, wtr, Ytr, copies, K):
             for c in range(len(copies)):
                 out[key][c][:, k_] = m.predict_proba(Fc[key][c])[:, 1]
     return out
-
-
-# ----------------------------------------------------------------------------- plotting
-def style(ax, title=None):
-    ax.set_facecolor(SURF)
-    if title:
-        ax.set_title(title, loc="left", fontsize=11, fontweight="bold", color=INK)
-    ax.tick_params(colors=INK2, labelsize=9.5, length=0)
-    for s in ("top", "right", "left"):
-        ax.spines[s].set_visible(False)
-    ax.spines["bottom"].set_color(GRID)
-    ax.grid(axis="x", color=GRID, lw=0.7)
-    ax.set_axisbelow(True)
 
 
 def main():
@@ -325,7 +290,7 @@ def main():
     for ax, col, ttl, xl, hi_good in (
             (axs[0], "AUC", "How well does it rank patients?  (AUC, higher = better)", "AUC   (0.5 = coin flip, 1.0 = perfect)", True),
             (axs[1], "LogLoss", "How trustworthy are the risk numbers?  (log-loss, lower = better)", "log-loss", False)):
-        style(ax, ttl)
+        style_axes(ax, ttl)
         for i in order:
             k = keys[i]
             a0, a1 = get(k, 0, col), get(k, 2, col)

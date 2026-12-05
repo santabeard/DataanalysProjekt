@@ -1,48 +1,53 @@
 #!/usr/bin/env python3
 """Build the model-ready UU train_clean table from the <label>_UU_SUB_* subset files.
 
-Same rules as SWED_build_train_clean.py (SWED), and the same code for the shared steps,
+Same rules as SWED_build_train_clean.py (SWED), and the same code (shared/data.py) for the shared steps,
 so the two tables have the same columns wherever the data allows:
 
   visits     copy_edvisit. Visits with no ED_VisitDuration are dropped, and so are
              visits with Sex other than F/M (U: 15 visits in the whole table).
   vitals     The first reading per vital between 60 min before arrival and the
              visit end, from the vitals_snomed readings UU_subset.py wrote.
+             SpO2 with an oxygen flow above 0 l/min goes to vital_spo2_on_oxygen;
+             flow 0 or not recorded goes to vital_spo2, as unmarked SWED readings do.
              Measurements start 2017-11, so earlier visits have no vitals; they
              are kept with empty vital_* columns, as missing vitals are in SWED.
   diagnosis  The first MainDiagnosis from a specialist care contact (Type OV or SV,
              what SWED's patient register covers) dated 0-30 days after the arrival
              date, day 0 and day 30 included. Codes are mapped to SWED's level of
              detail (see to_swed_level), then diag_class is built as for SWED.
+             diag_codes_30d lists every distinct mapped MainDiagnosis in the same
+             window (the ED-Atlas approach); UU has no secondary diagnoses.
   death      DateOfDeath from 0 to 30 days after the arrival date (day 30 included).
   complaints complaint_snomed -> one row per complaint, weights, buckets.
 
 UU times are Swedish local time (no timezone), so the arrival date is taken as is.
 Not in UU, so not in the output: death_date_inexact. The patient and visit IDs keep
-their UU names (PersonId, ContactId): a different ID system from SWED's lopnr_swed.
+their UU names (PersonId, ContactId); NameEDHospital becomes ed_hospital, as in SWED,
+but its values are UU's own hospital names: a different ID system from SWED's lopnr_swed.
 
     python3 UU_build_train_clean.py --label 100K
 """
 
 import argparse
 import re
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-# --- make shared pipeline modules importable from any working directory ---
+# --- find src/ so shared.* and core.* can be imported (folders: shared/paths.py) ---
 import sys as _sys
 from pathlib import Path as _Path
-_PR = _Path(__file__).resolve().parents[1]  # src/core/data_pipeline/
-for _d in (_PR, _PR / "SWED"):
-    if str(_d) not in _sys.path:
-        _sys.path.insert(0, str(_d))
-# --------------------------------------------------------------------------
-
-from SWED_build_train_clean import VITALS, WINDOW_DAYS, assign_diag_class, complaint_rows, first_vitals, first_within_30d
-from common import INTERIM, TRAIN, VITAL_SNOMED, guard_output, log, raw_table
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from core.data_pipeline.common import raw_table  # noqa: E402
+from shared.data import (SPO2_ON_OXYGEN, VITAL_SNOMED, VITALS, WINDOW_DAYS, assign_diag_class,  # noqa: E402
+                         codes_within_30d, complaint_rows, first_vitals, first_within_30d, guard_output,
+                         read_subset)
+from shared.paths import INTERIM, TRAIN  # noqa: E402
+from shared.report import log  # noqa: E402
 
 SPECIALIST_CARE = ["OV", "SV"]  # outpatient specialist + inpatient, as in SWED's patient register
 
@@ -98,8 +103,7 @@ def main():
     ap.add_argument("--complaint-min-count", type=int, default=30)
     args = ap.parse_args()
 
-    def read(table, columns):
-        return pd.read_parquet(args.subset_dir / f"{args.label}_UU_SUB_{table}.parquet", columns=columns)
+    read = partial(read_subset, args.subset_dir, f"{args.label}_UU_SUB")  # read(table, columns)
 
     dst = args.out_dir / f"{args.label}_uu_train_clean.parquet"
     guard_output(dst)
@@ -107,7 +111,7 @@ def main():
 
     # -- visits ----------------------------------------------------------------
     visits = read("edvisit", ["PersonId", "ContactId", "ED_VisitDateTime", "ED_VisitDuration",
-                              "AgeAtED_Visit", "Sex", "DateOfDeath", "complaint_snomed"])
+                              "AgeAtED_Visit", "Sex", "DateOfDeath", "complaint_snomed", "NameEDHospital"])
     visits.insert(0, "ed_visit_id", range(len(visits)))  # ContactId is not quite unique in the source
     n_total = len(visits)
     visits = visits[visits["ED_VisitDuration"].notna() & visits["Sex"].isin(["F", "M"])].copy()
@@ -116,10 +120,14 @@ def main():
     log(f"visits: {n_total:,} read, {len(visits):,} kept after dropping null duration / sex not F or M")
 
     # -- vitals: first reading per vital in [arrival - 60 min, visit end] -------
-    meas = read("measurements", ["PersonId", "DateTimeOfMeasurement", "vitals_snomed", "value_num"])
+    meas = read("measurements", ["PersonId", "DateTimeOfMeasurement", "vitals_snomed", "value_num", "o2_flow"])
     meas = meas.rename(columns={"DateTimeOfMeasurement": "datetime_analysis"})
     meas["vital"] = meas["vitals_snomed"].map(VITAL_SNOMED)
-    meas = meas.dropna(subset=["vital", "value_num"]).drop(columns="vitals_snomed")
+    spo2 = meas["vital"] == "spo2"
+    log(f"SpO2 readings: {int(spo2.sum()):,}; oxygen flow > 0: {(meas.loc[spo2, 'o2_flow'] > 0).mean():.1%}, "
+        f"not recorded: {meas.loc[spo2, 'o2_flow'].isna().mean():.1%} (counted as no oxygen)")
+    meas.loc[spo2 & (meas["o2_flow"] > 0), "vital"] = SPO2_ON_OXYGEN
+    meas = meas.dropna(subset=["vital", "value_num"]).drop(columns=["vitals_snomed", "o2_flow"])
     visits = first_vitals(visits, meas, "PersonId", "ED_VisitDateTime", "ED_VisitDuration")
     del meas
     has_vital = visits[[f"vital_{v}" for v in VITALS]].notna().any(axis=1)
@@ -149,6 +157,10 @@ def main():
                             "AdmissionDate", key="PersonId")
     visits["diag_hdia_first"] = visits["ed_visit_id"].map(diag["Hdia"])
     visits["diag_hdia_any"] = visits["diag_hdia_first"].notna()
+    # UU has only the main diagnosis per contact, so the list holds main diagnoses only
+    visits["diag_codes_30d"] = codes_within_30d(visits, care[["PersonId", "AdmissionDate", "Hdia"]],
+                                                "AdmissionDate", ["Hdia"], key="PersonId")
+    log(f"diag_codes_30d: {visits['diag_codes_30d'].str.len().mean():.2f} distinct codes per visit on average")
     visits = assign_diag_class(visits, args.hdia_min_count)
     del care
 
@@ -166,12 +178,13 @@ def main():
     rows = complaint_rows(visits, "complaint_snomed", args.complaint_min_count)
 
     # -- write ----------------------------------------------------------------
-    rows = rows.rename(columns={"AgeAtED_Visit": "ed_age"})
-    columns = (["ed_visit_id", "PersonId", "ContactId", "ed_age", "is_male",
+    rows = rows.rename(columns={"AgeAtED_Visit": "ed_age", "NameEDHospital": "ed_hospital"})
+    columns = (["ed_visit_id", "PersonId", "ContactId", "ed_hospital", "ed_age", "is_male",
                 "complaint_sctid", "complaint_role", "complaint_weight"]
                + [c for c in rows.columns if c.startswith("complaint_bucket_")]
                + [f"vital_{v}" for v in VITALS]
-               + ["died_30d", "death_days_to_death", "diag_hdia_first", "diag_hdia_any", "diag_class"])
+               + ["died_30d", "death_days_to_death", "diag_hdia_first", "diag_hdia_any", "diag_class",
+                  "diag_codes_30d"])
     rows[columns].to_parquet(dst, index=False)
     log(f"wrote {dst} ({len(rows):,} rows x {len(columns)} columns)")
 

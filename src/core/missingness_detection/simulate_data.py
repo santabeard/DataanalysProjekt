@@ -33,8 +33,11 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 from scipy.special import expit, ndtr
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.paths import ROOT as REPO_ROOT  # noqa: E402
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 
 BASE = ["age", "sex", "comorbidity"]
 

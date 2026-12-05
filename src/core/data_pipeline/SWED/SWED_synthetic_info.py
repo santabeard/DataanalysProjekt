@@ -23,16 +23,13 @@ from pathlib import Path
 
 import pandas as pd
 
-# --- make shared pipeline modules importable from any working directory ---
+# --- find src/ so shared.* and core.* can be imported (folders: shared/paths.py) ---
 import sys as _sys
 from pathlib import Path as _Path
-_PR = _Path(__file__).resolve().parents[1]  # src/core/data_pipeline/
-for _d in (_PR, _PR / "SWED"):
-    if str(_d) not in _sys.path:
-        _sys.path.insert(0, str(_d))
-# --------------------------------------------------------------------------
-
-from common import INTERIM, TRAIN, guard_output, log
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.data import guard_output, train_clean_path  # noqa: E402
+from shared.paths import INTERIM, TRAIN  # noqa: E402
+from shared.report import log  # noqa: E402
 
 EXCLUDE = {"lopnr_swed", "ed_visit_id", "complaint_role", "complaint_weight"}
 PERCENTILES = (5, 25, 50, 75, 95)
@@ -66,7 +63,7 @@ def main():
     ap.add_argument("--round-to", type=int, default=5)
     args = ap.parse_args()
 
-    src = args.train_dir / f"{args.label}_train_clean.parquet"
+    src = Path(train_clean_path(args.label, "SWED", args.train_dir))
     dst = args.out_dir / f"{args.label}_synthetic_info.json"
     guard_output(dst)
     args.out_dir.mkdir(parents=True, exist_ok=True)

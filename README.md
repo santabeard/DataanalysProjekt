@@ -23,11 +23,13 @@ Project code is grouped under `src/`:
 
 | Folder | What |
 |---|---|
-| `core/data_pipeline/` | SWED subset, build, statistics export, synthesis, models 05-07 |
+| `shared/` | code used by more than one script: `paths`, `report`, `data`, `stats`, `models` (see `src/shared/README.md`) |
+| `core/data_pipeline/` | SWED and UU subset and build, train/test split |
+| `core/training/` | Atlas-update models 3.1, 3.2, 3.6 |
 | `core/missingness_detection/` | missing-data Gibbs sampler (MNAR selection model) |
-| `evaluation/` | hospital/missingness comparison |
+| `evaluation/` | scoring (`scoring/`), the Atlas dry run (`atlas/`), hospital/missingness comparison (`simulation/`) |
 | `resources/ed_atlas/`, `resources/bayesianUpdating/` | ED Atlas posteriors and the atlas-updating demo; not produced by this project |
-| `shared/check_env.py` | environment check for the pipeline |
+| `tools/check_env.py` | environment check for the pipeline |
 
 Only commands supported by files currently in the repository are listed below. Commands for
 missing modules (`evaluation/orchestrator.py`, `03b_export_missingness.py`,
@@ -68,8 +70,8 @@ Use `--skip-sensitivity` for a faster run, or `--iter`/`--burn`/`--chains` to ch
 ## Hospital/missingness comparison
 
 ```bash
-python3 src/evaluation/simulate_hospital.py --out Data/evaluation/data_h
-python3 src/evaluation/run_hospital_comparison.py \
+python3 src/evaluation/simulation/simulate_hospital.py --out Data/evaluation/data_h
+python3 src/evaluation/simulation/run_hospital_comparison.py \
   --data-dir Data/evaluation/data_h \
   --out Results/evaluation/results_h \
   --quick
@@ -88,7 +90,7 @@ export SWED_WORK="$PWD/src/core/data_pipeline"
 export SWED_OUT="$PWD/Results/data_pipeline"
 export SWED_REF="/path/to/data_info"
 
-python3 src/core/data_pipeline/check_env.py
+python3 src/tools/check_env.py
 python3 src/core/data_pipeline/02_build.py
 python3 src/core/data_pipeline/03_export_stats.py \
   --built "$SWED_OUT/built_synth_subset_50k"

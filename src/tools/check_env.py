@@ -1,16 +1,21 @@
-"""Check that Python and the packages used by 01-03 work here. Takes a few seconds."""
-import os, sys, tempfile
+"""Check that Python, the packages and the input folders the pipeline uses work here. Takes a few seconds.
+
+    python3 src/tools/check_env.py
+"""
+import sys
+import tempfile
+from functools import partial
 from pathlib import Path
 
-ok = True
-def check(name, fn):
-    global ok
-    try:
-        out = fn()
-        print(f"  OK    {name}" + (f": {out}" if out else ""))
-    except Exception as e:
-        ok = False
-        print(f"  FAIL  {name}: {type(e).__name__}: {e}")
+# --- find src/ so shared.* can be imported (folders: shared/paths.py) ---
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.paths import DATA as data, REF as ref, WORK as work  # noqa: E402
+from shared.report import check  # noqa: E402
+
+failed = []
+check = partial(check, failed=failed)
 
 print("Python", sys.version.split()[0])
 check("python >= 3.9", lambda: None if sys.version_info >= (3, 9) else 1 / 0)
@@ -62,12 +67,8 @@ def data_files():
         raise FileNotFoundError(f"no .parquet files in {data}")
     return f"{n} parquet files"
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-data = Path(os.environ.get("SWED_DATA", "/cygnus/proj/nobackup/swed_db/clean_parquet"))
-work = Path(os.environ.get("SWED_WORK", Path.cwd()))
-ref = Path(os.environ.get("SWED_REF", REPO_ROOT / "Data" / "data_info"))
 check(f"data folder ({data})", data_files)
 check(f"data_info ({ref})", need(ref / "swed_lab_meas_to_snomed.csv", "set SWED_REF to the data_info folder"))
 check("out/exclude_lopnr.csv", need(work / "out" / "exclude_lopnr.csv", "run Tolvan's cell in swed_tasks.ipynb; scripts still run without it"))
 
-print("\nALL OK" if ok else "\nSOMETHING FAILED: see FAIL lines above")
+print("\nALL OK" if not failed else "\nSOMETHING FAILED: see FAIL lines above")
