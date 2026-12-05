@@ -2,10 +2,10 @@
 
 Pure numpy/scipy Gibbs sampler – no PyMC/Stan needed.
 
+Code lives in `src/core/missingness_detection/`, data in `Data/missingness_detection/`, and
+outputs in `Results/missingness_detection/`.
+
 ## Files
-| file | purpose |
-|---|---|
-Code lives in `src/core/missingness_detection/`, data in `Data/missingness_detection/`, outputs in `Results/missingness_detection/`.
 
 | file | purpose |
 |---|---|

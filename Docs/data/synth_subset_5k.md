@@ -1,11 +1,18 @@
 # synth_subset_5k
 
-Synthetic version of `subset/` (the output of `01_subset.py`) for **5,000 made-up patients**.
-Made by `src/core/data_pipeline/synthetic/synth_subset_5k.py` (seed 20261104). No real rows: use it to test code, not findings.
+> **Legacy fixture (pre-refactor).** This synthetic subset was made by the old
+> `synth_subset_5k.py` generator and was intended for the removed `02_build.py` pipeline. The
+> current generator is `src/core/data_pipeline/synthetic/generate_data.py`, which calls
+> `generate_raw.py` and joins vitals directly into one CSV. It does not produce or consume this
+> folder.
+
+Synthetic version of the old SWED `subset/` output for **5,000 made-up patients** (seed
+20261104). No real rows: use it to test code, not findings.
 
 ## Files
 
-Same file names, columns and types as the real subset (checked against `data_info/swed_profile.txt`).
+Same file names, columns, and types as the old real subset (checked against
+`Docs/data_info/swed_profile.txt`).
 
 | File | Rows |
 |---|---|
@@ -19,7 +26,7 @@ Same file names, columns and types as the real subset (checked against `data_inf
 | `sos_patreg_diag_long.parquet` | 337,832 |
 | `sos_deathreg_wide.parquet` | 500 deaths |
 | `sos_deathreg_diag_long.parquet` | 2,099 |
-| `out/vitals_snomed_map.csv` | tells `02_build.py` which V is which vital |
+| `out/vitals_snomed_map.csv` | old mapping from synthetic vital names to concepts |
 
 ## Made-up names
 
@@ -36,12 +43,11 @@ Same file names, columns and types as the real subset (checked against `data_inf
 - **Made up:** value distributions; death depends only on age; vitals shift in the 30 days before a death (lower BP, higher pulse, ...) so models have a signal to find.
 - **Differs from the real subset:** fewer lab rows (one panel per visit), ~10% deaths instead of ~13%, no real correlations.
 
-## Run the pipeline on it
+## Current status
 
-From the repository root:
-
-```bash
-SWED_DATA=Data/synth/synth_subset_5k SWED_OUT=Results/data_pipeline SWED_REF=/path/to/data_info \
-  python src/core/data_pipeline/02_build.py
-# -> Results/data_pipeline/built_synth_subset_5k/
-```
+- The current pipeline starts from `raw/swed_data/copy_*.parquet` and writes its own
+  `<label>_SUB_*` files under `SWED_INTERIM`; it does not read this fixture folder.
+- The current synthetic generator writes `Data/synth/<size>_<seed>_<date>.csv`; see
+  [`Docs/data_pipeline/README.md`](../data_pipeline/README.md).
+- See [`Docs/architecture/README.md`](../architecture/README.md) and
+  [`Docs/data_pipeline/README.md`](../data_pipeline/README.md) for the current pipeline.

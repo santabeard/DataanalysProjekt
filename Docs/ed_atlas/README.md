@@ -1,28 +1,29 @@
 # ED Atlas
 
-Bayesian logistic regression priors for ED triage. Predicts 30-day diagnosis (930 ICD-10 codes) and 30-day mortality from age, sex, and presenting complaint (SNOMED CT).
+The authoritative ED Atlas documentation is now
+[`src/resources/ed_atlas/README.md`](../../src/resources/ed_atlas/README.md). That directory
+contains the package, the shipped posteriors in `data/`, and the one-off conversion script.
 
-## Usage
+Quick usage with `src/` on `PYTHONPATH`:
 
 ```python
-from resources.ed_atlas import EdAtlas
+from ed_atlas import EdAtlas
 
 atlas = EdAtlas()
-probs = atlas.predict(age=65, is_male=1, sctids=["271594007"])        # (n_icds,)
-p_death = atlas.predict_death(age=65, is_male=1, sctids=["271594007"]) # float
-mu, sigma = atlas.predict_death_distribution(age=65, is_male=1, sctids=["271594007"])
+p_death = atlas.predict_death(age=65, is_male=1, sctids=["271594007"])
 ```
 
-On first run, prediction grids are computed from the shipped posteriors and cached in `~/.cache/ed_atlas/`. Subsequent runs load from cache.
+On first run, prediction grids are computed from the shipped posteriors and cached in
+`~/.cache/ed_atlas/`.
 
-## Files
+Key paths:
 
-| File | What |
-|------|------|
-| `_lookup.py` | Module code. `EdAtlas` (grid lookup) + `ParameterPosterior` (exact structured covariance) |
-| `Data/ed_atlas/*.npz` | Shipped posteriors: MVN approximation of PyMC MCMC posteriors (<1% error vs samples) |
-| `src/resources/ed_atlas/convert_traces.py` | One-off script to produce the npz files from raw PyMC NetCDF traces into `Data/ed_atlas/`. Not needed at runtime. Run with `python src/resources/ed_atlas/convert_traces.py` |
+| Path | What |
+|---|---|
+| `src/resources/ed_atlas/__init__.py` | Public package exports |
+| `src/resources/ed_atlas/_lookup.py` | Lookup and posterior implementation |
+| `src/resources/ed_atlas/data/*.npz` | Shipped posteriors |
+| `src/resources/ed_atlas/convert_traces.py` | One-off trace conversion, not needed at runtime |
 
-## Dependencies
-
-Runtime: `numpy`, `polars`. Conversion only: `arviz`, `netcdf4`, `patsy`.
+Do not use `Data/ed_atlas/`; that path is from the pre-refactor layout. See
+[`Docs/architecture/README.md`](../architecture/README.md) for the current repository map.
