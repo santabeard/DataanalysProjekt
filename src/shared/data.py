@@ -6,20 +6,23 @@ UU share.
 Sections:
   constants    the vitals, the 30-day window, the patient ID column per source
   files        guard_output, atomic_write, read_subset
-  tables       size_label, train_clean_path, train_clean_label, source_of
+  tables       size_label, train_clean_path, train_clean_label, split_file, source_of
+  outputs      run_id, output_path, posterior_path
   patients     sample_patients, split_by_hash, split_by_shuffle, parse_ratio
   build        first_vitals, complaint_rows, assign_diag_class, first_within_30d, codes_within_30d
 """
 import hashlib
+import os
 import re
 import sys
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from shared.paths import DATA, ROOT, TRAIN, UU_DATA
+from shared.paths import DATA, MODELS, ROOT, TRAIN, UU_DATA
 from shared.report import log
 
 # ----------------------------------------------------------------------------- constants
@@ -133,6 +136,48 @@ def train_clean_label(path):
         if name.endswith(suffix):
             return name[: -len(suffix)]
     return Path(path).stem
+
+
+def split_file(split, source, side, train_dir=TRAIN):
+    """A file written by train_test_split.py, as a string.
+
+    split is '<seed>/<ratio>', e.g. '42/80_20' (or '42/80/20'), source UU or SWED, side train or test:
+      '42/80_20', 'UU', 'test'   <train_dir>/42_train_test_split/UU/80_20_uu_test.parquet
+    """
+    seed, _, ratio = str(split).partition("/")
+    if not seed.isdigit() or not ratio:
+        sys.exit(f"bad split '{split}': give <seed>/<ratio>, e.g. 42/80_20")
+    train_pct, test_pct = parse_ratio(ratio)
+    src = source.upper()
+    path = Path(train_dir) / f"{seed}_train_test_split" / src / f"{train_pct}_{test_pct}_{src.lower()}_{side}.parquet"
+    if not path.exists():
+        sys.exit(f"no split file {path}; make it with: sbatch src/batch/split.sbatch --seed {seed} --ratio {train_pct}/{test_pct}")
+    return str(path)
+
+
+# ----------------------------------------------------------------------------- outputs
+def run_id():
+    """The Slurm job id, or the time when not run by Slurm: makes output names unique."""
+    return os.environ.get("SLURM_JOB_ID") or datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def output_path(folder, name):
+    """<folder>/<name>, creating the folder."""
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    return Path(folder) / name
+
+
+def posterior_path(arg, models_dir=MODELS):
+    """A posterior .npz from a path, or from the training job id: <models_dir>/*_<id>.npz."""
+    if not str(arg).isdigit():
+        if not Path(arg).exists():
+            sys.exit(f"no posterior {arg}")
+        return str(arg)
+    found = sorted(Path(models_dir).glob(f"*_{arg}.npz"))
+    if len(found) != 1:
+        names = ", ".join(p.name for p in found) or "none"
+        sys.exit(f"job {arg}: found {len(found)} posteriors in {models_dir} ({names}); give the path instead")
+    return str(found[0])
 
 
 def source_of(columns):

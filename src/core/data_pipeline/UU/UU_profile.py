@@ -1,37 +1,31 @@
-#!/bin/bash
-#SBATCH -A sens2020598
-#SBATCH -p core
-#SBATCH -n 8
-#SBATCH -t 02:00:00
-#SBATCH -J uu_profile
-#SBATCH -o uu_profile_%j.log
+#!/usr/bin/env python3
+"""Aggregate-only profile of the uu_data tables, printed to stdout (the Slurm log).
 
-# Aggregate-only profile of the uu_data tables, written to the log above.
-# Submit from the UU pipeline folder (src/core/data_pipeline/UU/):   sbatch batch/UU_profile.sbatch
-#
-# Privacy rules (the log is meant to be exported):
-#   - ID-like columns (lopnr, *id, pnr, ...): no values, only counts and overlap rates.
-#   - Category values only if >= 10 rows share them; values longer than 40 chars,
-#     with 6+ digits in a row, or in free-text/staff columns are never printed.
-#   - Formats are shown as shapes (letters -> A/a, digits -> 9), never content.
-#   - Numbers/dates: percentiles p1..p99 only, never min/max.
-#   - Every count is rounded to the nearest 5.
-# Read the log yourself before exporting it.
+    sbatch src/batch/uu_profile.sbatch                   # from the repo root; log in logs/
+    UU_DIR=... SWED_CORE=... python3 src/core/data_pipeline/UU/UU_profile.py
 
-set -euo pipefail
-module load python_ML_packages/3.9.5-cpu
-cd "$SLURM_SUBMIT_DIR"
+Reads every parquet in UU_DIR (default shared.paths.UU_DATA) and links its IDs to SWED's ed_core
+at SWED_CORE (default <SWED data>/copy_swed_ed_core.parquet).
 
-export UU_DIR="${UU_DIR:-$SLURM_SUBMIT_DIR/../../../../data/raw/uu_data}"
-export SWED_CORE="${SWED_CORE:-$SLURM_SUBMIT_DIR/../../../../data/raw/swed_data/copy_swed_ed_core.parquet}"
-
-python3 - <<'PYEOF'
+Privacy rules (the log is meant to be exported):
+  - ID-like columns (lopnr, *id, pnr, ...): no values, only counts and overlap rates.
+  - Category values only if >= 10 rows share them; values longer than 40 chars,
+    with 6+ digits in a row, or in free-text/staff columns are never printed.
+  - Formats are shown as shapes (letters -> A/a, digits -> 9), never content.
+  - Numbers/dates: percentiles p1..p99 only, never min/max.
+  - Every count is rounded to the nearest 5.
+Read the log yourself before exporting it.
+"""
 import os, re, sys, itertools
 from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
+
+# --- find src/ so shared.* can be imported (folders: shared/paths.py) ---
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.paths import DATA, UU_DATA  # noqa: E402
 
 MIN = 10          # minimum rows sharing a value before it is printed
 ROUND = 5         # every count rounded to this
@@ -45,8 +39,8 @@ FREE_TEXT_RE = re.compile(r"(kommentar|comment|fritext|free_?text|anteckning|not
 LONG_DIGITS_RE = re.compile(r"\d{6,}")  # personnummer-like; bracketed codes like "[29857009]" are allowed
 PERSON_NAME_RE = re.compile(r"^[A-ZÅÄÖÉ][a-zåäöé]+(?:[ -][A-ZÅÄÖÉ][a-zåäöé]+)+$")  # "Anna Svensson", "Bo Ek"
 
-uu_dir = Path(os.environ["UU_DIR"])
-swed_core = Path(os.environ["SWED_CORE"])
+uu_dir = Path(os.environ.get("UU_DIR", UU_DATA))
+swed_core = Path(os.environ.get("SWED_CORE", DATA / "copy_swed_ed_core.parquet"))
 
 def r(n): return int(round(n / ROUND)) * ROUND
 def pct(a, b): return f"{100 * a / b:.1f}%" if b else "n/a"
@@ -270,4 +264,3 @@ for (a, b) in itertools.permutations(sets, 2):
     out(f"  {a[0]}.{a[1]} -> {b[0]}.{b[1]}: {pct(len(sa & sb), len(sa))} of {r(len(sa)):,} distinct")
 out()
 out("done")
-PYEOF

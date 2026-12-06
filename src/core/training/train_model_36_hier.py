@@ -9,13 +9,15 @@ centred on beta's, and tau learns how far apart they are:
     logit p_j(new) = w_j' theta             w = (x_j, v_j), v = vitals + missing flags
     beta ~ N(0, I),  theta_base ~ N(beta, tau^2 I),  theta_vitals ~ N(0, I),  tau ~ Half-Normal(1)
 
-Fitted by Laplace on the TRAIN split of both tables, in the non-centred form theta_base = beta +
+Fitted by Laplace on the TRAIN rows of both tables (--split's train files, or the hash-train rows), in the non-centred form theta_base = beta +
 tau * delta, delta ~ N(0, I) (the same model; its mode exists, unlike the centred one's as tau -> 0).
 The saved posterior is the Gaussian N(mean, cov) of theta, the model for new patients, by the
 delta method at the mode, for score_model.py.
 Old rows with the same (age, sex, complaint) are summed first, so the SWED side stays small.
 
-    python3 train_model_36_hier.py --old 500K --new 100K   # SWED data/train/500K_train_clean, UU 100K_uu_train_clean
+    sbatch src/batch/train.sbatch --model 3.6 --split 42/80_20     # from the repo root; SWED train = old, UU train = new
+    python3 src/core/training/train_model_36_hier.py --split 42/80_20
+    python3 src/core/training/train_model_36_hier.py --old 500K --new 100K   # SWED 500K_train_clean, UU 100K_uu_train_clean
 """
 import argparse
 
@@ -26,29 +28,33 @@ import pandas as pd
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
-from shared.data import train_clean_path  # noqa: E402
+from shared.data import output_path, run_id  # noqa: E402
 from shared.models import (OUTCOME, base_features, build_design, coef_table, collapse_base,  # noqa: E402
-                           fit_base_spec, fit_vital_spec, load_rows, save_posterior, train_info)
+                           fit_base_spec, fit_vital_spec, save_posterior, train_info, training_rows)
+from shared.paths import MODELS  # noqa: E402
 from shared.report import log  # noqa: E402
 from shared.stats import binomial, laplace_cov, logistic_laplace, newton_map  # noqa: E402
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--old", required=True,
-                    help="old data, base features only: a label (500K = SWED, uu:100K = UU) or a path; its train split")
-    ap.add_argument("--new", required=True,
-                    help="new data with vitals: a label (100K = UU, swed:500K = SWED) or a path; its train split")
-    ap.add_argument("--out", default="posterior_36_hier.npz")
+    ap.add_argument("--old", default=None,
+                    help="old data, base features only: a label (500K = SWED, uu:100K = UU) or a path; its hash-train rows")
+    ap.add_argument("--new", default=None,
+                    help="new data with vitals: a label (100K = UU, swed:500K = SWED) or a path; its hash-train rows")
+    ap.add_argument("--split", default=None,
+                    help="a train_test_split.py split, <seed>/<ratio> e.g. 42/80_20: its SWED train file is the old "
+                         "data, its UU train file the new; replaces --old and --new")
+    ap.add_argument("--out", default=None, help="default data/models/36_hier_<job id>.npz")
     ap.add_argument("--outcome", default=OUTCOME)
     ap.add_argument("--complaint-min-count", type=int, default=30)
     args = ap.parse_args()
 
-    args.old, args.new = train_clean_path(args.old, "SWED"), train_clean_path(args.new, "UU")
-    old = load_rows(args.old, args.outcome)
-    new = load_rows(args.new, args.outcome)
-    old = old[old["split"] == "train"].reset_index(drop=True)
-    new = new[new["split"] == "train"].reset_index(drop=True)
+    if not args.split and not (args.old and args.new):
+        ap.error("give --split, or both --old and --new")
+    old, old_table, _ = training_rows(args.old, args.split, "SWED", args.outcome)
+    new, new_table, split = training_rows(args.new, args.split, "UU", args.outcome)
+    out = args.out or output_path(MODELS, f"36_hier_{run_id()}.npz")
     spec = {"vitals": fit_vital_spec(new),
             "base": fit_base_spec(pd.concat([old, new], ignore_index=True)[["ed_age", "complaint_sctid", "w"]],
                                   args.complaint_min_count)}
@@ -125,8 +131,8 @@ def main():
     log(f"tau = {tau:.3f}  (95% {np.exp(mode[iu] - 1.96 * u_sd):.3f} - {np.exp(mode[iu] + 1.96 * u_sd):.3f}); "
         "small tau = the new data's base coefficients stay close to the old ones")
     coef_table(tnames, theta, cov_theta)
-    save_posterior(args.out, "3.6", theta, cov_theta, tnames, spec,
-                   {"outcome": args.outcome, "tables": [args.old, args.new], **train_info(old, new)},
+    save_posterior(out, "3.6", theta, cov_theta, tnames, spec,
+                   {"outcome": args.outcome, "tables": [old_table, new_table], **train_info(old, new)}, split=split,
                    extra={"beta_mean": mode[ib], "beta_names": np.array(bnames),
                           "log_tau_mean": mode[iu], "log_tau_sd": u_sd})
 

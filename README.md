@@ -111,21 +111,13 @@ python3 UU_subset.py --n 5000
 python3 UU_build_train_clean.py --label 5K
 ```
 
-The patient count and label must match: `--n 5000` produces label `5K`. On Bianca, submit from the
-pipeline folders:
+The patient count and label must match: `--n 5000` produces label `5K`. Submit the Slurm jobs from
+the repo root. See [src/batch/README.md](src/batch/README.md).
 
 ```bash
-python3 src/evaluation/simulation/simulate_hospital.py --out Data/evaluation/data_h
-python3 src/evaluation/simulation/run_hospital_comparison.py \
-  --data-dir Data/evaluation/data_h \
-  --out Results/evaluation/results_h \
-  --quick
-cd src/core/data_pipeline/SWED
-sbatch batch/SWED_subset.sbatch --n 100000
-sbatch batch/SWED_build_train_clean.sbatch 100K
-
-cd ../UU
-sbatch batch/UU_pipeline.sbatch 100000
+sbatch src/batch/swed_subset.sbatch --n 100000
+sbatch src/batch/swed_build.sbatch --label 100K
+sbatch src/batch/uu_pipeline.sbatch --n 100000
 ```
 
 Check the environment before a Bianca run:
@@ -162,6 +154,10 @@ Add `--keep-raw` to also write the 10 raw tables as CSV next to the result. The 
 fixtures; the current generator does not read or overwrite them. See
 [`Docs/data/synth_subset_5k.md`](Docs/data/synth_subset_5k.md) and
 [`Docs/architecture/README.md`](Docs/architecture/README.md) for details.
+
+On Bianca every step runs as a Slurm job from `src/batch/`, submitted from the repo root
+(`sbatch src/batch/train.sbatch --model 3.1 --split 42/80_20`). See
+[src/batch/README.md](src/batch/README.md) for each script and its options.
 
 ## Missingness detection
 

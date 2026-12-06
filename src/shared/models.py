@@ -9,11 +9,14 @@ Atlas
   MortalityPosterior reads atlas_mortality_posterior.npz (the 20-dim structured posterior) with
   numpy only, no polars and no EdAtlas; atlas_mu_sigma gives each row's log-odds mean and sd.
 
-Train/test split
-  A patient's side is shared.data.split_by_hash(salt, source, patient ID) with SPLIT. It
-  depends on nothing else, so the same patient is on the same side in every file, sample size and
-  script. The trainers fit on "train" rows only; score_model.py and atlas_mortality_score.py score
-  "test" rows only, and score_model.py refuses a posterior whose stored split differs from SPLIT.
+Train/test split, two kinds; the posterior file stores which one it was trained with
+  file   --split <seed>/<ratio>: the files of src/core/data_pipeline/train_test_split.py. Every row
+         of the train file is trained on and every row of the test file is scored. Stored as
+         {"files": "<seed>/<ratio>", "source": UU|SWED}, the source of the scored table.
+  hash   --data <table>: a patient's side is shared.data.split_by_hash(salt, source, patient ID)
+         with SPLIT. It depends on nothing else, so the same patient is on the same side in every
+         file, sample size and script. Trainers fit on its "train" rows, scorers score its "test" rows.
+  score_model.py scores a posterior on its own kind of split and refuses anything else.
 
 Cohort (every model and the Atlas scorer)
   Ages 18-109 (the Atlas's grid), sex known, patient ID and outcome present.
@@ -42,7 +45,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 from scipy import sparse
 
-from shared.data import source_of, split_by_hash
+from shared.data import source_of, split_by_hash, split_file, train_clean_path
 from shared.report import log
 from shared.stats import as_table, evaluate
 
@@ -94,8 +97,11 @@ class MortalityPosterior(object):
 
 
 # ----------------------------------------------------------------------------- data and split
-def load_rows(path, outcome=OUTCOME):
-    """train_clean rows of the cohort, with columns patient, source, split, y (and the vitals)."""
+def load_rows(path, outcome=OUTCOME, side=None):
+    """train_clean rows of the cohort, with columns patient, source, split, y (and the vitals).
+
+    side None: split is the hash split. side 'train' / 'test': the file is one side of a file
+    split (train_test_split.py), so every row gets that side."""
     names = pq.read_schema(path).names
     source, pid = source_of(names)
     want = ["ed_visit_id", pid, "ed_age", "is_male", "complaint_sctid", "complaint_weight", outcome]
@@ -110,13 +116,50 @@ def load_rows(path, outcome=OUTCOME):
     df["y"] = df[outcome].astype(bool).astype(float)
     df["w"] = df["complaint_weight"].astype(float)
     df["source"] = source
-    df["split"] = split_by_hash(df["patient"], source, **SPLIT)
+    df["split"] = side if side else split_by_hash(df["patient"], source, **SPLIT)
     v = df.drop_duplicates("ed_visit_id")
     log(f"{source} {path}: {v['ed_visit_id'].nunique():,} of {n_visits:,} visits in the cohort; "
         f"train {int((v['split'] == 'train').sum()):,} / test {int((v['split'] == 'test').sum()):,} visits; "
         f"patients train {v.loc[v['split'] == 'train', 'patient'].nunique():,} / "
         f"test {v.loc[v['split'] == 'test', 'patient'].nunique():,}")
     return df
+
+
+def training_rows(data, split, source, outcome=OUTCOME):
+    """The rows a trainer fits on, the table they come from and the split to store with the posterior.
+
+    split '<seed>/<ratio>': every row of that split's train file of `source`.
+    data (a label or a path, see train_clean_path; a bare label is `source`): the hash-train rows."""
+    if bool(data) == bool(split):
+        sys.exit("give a table (--data / --old / --new) or --split, not both and not neither")
+    if split:
+        table = split_file(split, source, "train")
+        df = load_rows(table, outcome, side="train")
+        return df, table, {"files": split, "source": df["source"].iloc[0]}
+    table = train_clean_path(data, source)
+    df = load_rows(table, outcome)
+    return df[df["split"] == "train"].reset_index(drop=True), table, dict(SPLIT)
+
+
+def test_rows(post, data=None, outcome=OUTCOME):
+    """The rows to score a posterior on, and their table, on the split it was trained with.
+
+    File split: every row of that split's test file; data is refused, since another table could hold
+    trained-on patients. Hash split: the hash-test rows of data, by default the table it was trained
+    on (for 3.6 the new data)."""
+    split = post["split"]
+    if "files" in split:
+        if data:
+            sys.exit(f"this posterior was trained on split {split['files']}: it is scored on that split's "
+                     "test file, so leave out --data")
+        table = split_file(split["files"], split["source"], "test")
+        return load_rows(table, outcome, side="test"), table
+    if split != SPLIT:
+        sys.exit(f"the posterior was trained with split {split}, this code uses {SPLIT}: "
+                 "its test set would not be held out")
+    table = train_clean_path(data, "UU") if data else post["info"]["tables"][-1]
+    df = load_rows(table, outcome)
+    return df[df["split"] == "test"].reset_index(drop=True), table
 
 
 # ----------------------------------------------------------------------------- features
@@ -200,11 +243,11 @@ def collapse_base(df):
 
 
 # ----------------------------------------------------------------------------- posterior file
-def save_posterior(path, model, mean, cov, names, spec, trained_on, extra=None):
+def save_posterior(path, model, mean, cov, names, spec, trained_on, extra=None, split=None):
     info = {"model": model, "description": MODELS[model], "outcome": trained_on.pop("outcome", OUTCOME),
             "created": date.today().isoformat(), **trained_on}
     np.savez(path, model=model, mean=mean, cov=cov, names=np.array(names), spec=json.dumps(spec),
-             split=json.dumps(SPLIT), info=json.dumps(info), **(extra or {}))
+             split=json.dumps(split or SPLIT), info=json.dumps(info), **(extra or {}))
     log(f"wrote {path}")
 
 

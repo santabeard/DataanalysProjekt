@@ -13,10 +13,11 @@ always give the same files.
 
 <ratio> is train_test in percent, e.g. 80_20. The inputs are found in data/train/ ($SWED_TRAIN):
 <label>_uu_train_clean.parquet and <label>_train_clean.parquet. With exactly one of each there,
-no label is needed; otherwise pass --uu-label / --swed-label.
+no label is needed; otherwise name them with --data uu:<label>,swed:<label>.
+Train and score on the result with --split <seed>/<ratio>, e.g. --split 42/80_20.
 
-    python3 train_test_split.py                          # 80/20, seed 20261026
-    python3 train_test_split.py --ratio 70/30 --seed 7 --uu-label 200K --swed-label 1000K
+    sbatch src/batch/split.sbatch --data uu:200K,swed:1000K --seed 42 --ratio 80/20   # from the repo root
+    python3 src/core/data_pipeline/train_test_split.py                            # 80/20, seed 20261026
 """
 import argparse
 import json
@@ -77,13 +78,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ratio", default="80/20", help="train/test in percent, e.g. 80/20 (default) or 70/30")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED, help="shuffle seed; also names the output folder")
-    ap.add_argument("--uu-label", default=None, help="UU input <label>_uu_train_clean.parquet (auto if only one)")
-    ap.add_argument("--swed-label", default=None, help="SWED input <label>_train_clean.parquet (auto if only one)")
+    ap.add_argument("--data", default="",
+                    help="the inputs, e.g. uu:200K,swed:1000K (<label>_uu_train_clean / <label>_train_clean); "
+                         "a source left out is found automatically if it has only one table")
     ap.add_argument("--train-dir", type=Path, default=TRAIN, help="where the train_clean files are")
     ap.add_argument("--only", choices=list(PATIENT_ID), default=None, help="split just one source")
     ap.add_argument("--overwrite", action="store_true", help="replace existing split files")
     args = ap.parse_args()
 
+    labels = {}
+    for item in filter(None, args.data.split(",")):
+        src, _, label = item.strip().rpartition(":")
+        if src.upper() not in PATIENT_ID or not label:
+            ap.error(f"bad --data entry '{item}': use uu:<label> or swed:<label>")
+        labels[src.upper()] = label
     train_pct, test_pct = parse_ratio(args.ratio)
     ratio = f"{train_pct}_{test_pct}"
     out = args.train_dir / f"{args.seed}_train_test_split"
@@ -93,8 +101,7 @@ def main():
     info = {"seed": args.seed, "ratio": [train_pct, test_pct], "unit": "patient", "created": date.today().isoformat(),
             "sources": {}}
     for source in [args.only] if args.only else ["UU", "SWED"]:
-        label_arg = args.uu_label if source == "UU" else args.swed_label
-        src = Path(train_clean_path(label_arg, source, args.train_dir))
+        src = Path(train_clean_path(labels.get(source), source, args.train_dir))
         pid, short = PATIENT_ID[source], source.lower()
         dst_dir = out / source
         dst_train, dst_test = dst_dir / f"{ratio}_{short}_train.parquet", dst_dir / f"{ratio}_{short}_test.parquet"
