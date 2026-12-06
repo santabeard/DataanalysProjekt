@@ -7,7 +7,7 @@ Sections:
   constants    the vitals, the 30-day window, the patient ID column per source
   files        guard_output, atomic_write, read_subset
   tables       size_label, train_clean_path, train_clean_label, split_file, source_of
-  outputs      run_id, output_path, posterior_path
+  outputs      run_id, output_path, posterior_outputs, posterior_paths
   patients     sample_patients, split_by_hash, split_by_shuffle, parse_ratio
   build        first_vitals, complaint_rows, assign_diag_class, first_within_30d, codes_within_30d
 """
@@ -59,6 +59,13 @@ ICD10_CHAPTERS = [  # WHO ICD-10 chapter ranges, by first three characters
     ("U00", "U99", "special_purposes"), ("V01", "Y98", "external_causes"),
     ("Z00", "Z99", "health_status_factors"),
 ]
+ICD10_CHAPTER_NUMBER = {  # WHO chapter numbers I-XXII, as the ED Atlas names its chapter targets ('09')
+    "infectious": "01", "neoplasm": "02", "blood_immune": "03", "endocrine_metabolic": "04",
+    "mental_behavioural": "05", "nervous_system": "06", "eye": "07", "ear": "08", "circulatory": "09",
+    "respiratory": "10", "digestive": "11", "skin": "12", "musculoskeletal": "13", "genitourinary": "14",
+    "pregnancy_childbirth": "15", "perinatal": "16", "congenital": "17", "symptoms_signs": "18",
+    "injury_poisoning": "19", "external_causes": "20", "health_status_factors": "21", "special_purposes": "22",
+}
 
 
 # ----------------------------------------------------------------------------- files
@@ -167,17 +174,26 @@ def output_path(folder, name):
     return Path(folder) / name
 
 
-def posterior_path(arg, models_dir=MODELS):
-    """A posterior .npz from a path, or from the training job id: <models_dir>/*_<id>.npz."""
+def posterior_outputs(target, out, stem, models_dir=MODELS):
+    """{'death': path, 'diag': path} for --target death | diag | both: <models_dir>/<stem>_<kind>_<job id>.npz.
+    --out names the file instead, so it goes with one target only."""
+    kinds = ["death", "diag"] if target == "both" else [target]
+    if out and len(kinds) > 1:
+        sys.exit("--out names one file: with --target both, leave it out")
+    return {k: Path(out) if out else output_path(models_dir, f"{stem}_{k}_{run_id()}.npz") for k in kinds}
+
+
+def posterior_paths(arg, models_dir=MODELS):
+    """The posterior .npz files to score: a path, or every <models_dir>/*_<id>.npz of a training job id
+    (a job with --target both made a death and a diag posterior)."""
     if not str(arg).isdigit():
         if not Path(arg).exists():
             sys.exit(f"no posterior {arg}")
-        return str(arg)
+        return [str(arg)]
     found = sorted(Path(models_dir).glob(f"*_{arg}.npz"))
-    if len(found) != 1:
-        names = ", ".join(p.name for p in found) or "none"
-        sys.exit(f"job {arg}: found {len(found)} posteriors in {models_dir} ({names}); give the path instead")
-    return str(found[0])
+    if not found:
+        sys.exit(f"job {arg}: no posterior *_{arg}.npz in {models_dir}; give the path instead")
+    return [str(p) for p in found]
 
 
 def source_of(columns):

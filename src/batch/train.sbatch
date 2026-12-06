@@ -5,16 +5,21 @@
 #SBATCH -t 04:00:00
 #SBATCH -J train
 #SBATCH -o logs/%x_%j.log
-# Train one Atlas-update model (demo_model_update.ipynb 3.1 / 3.2 / 3.6). From the repo root:
-#   sbatch src/batch/train.sbatch --model 3.1 --split 42/80_20     # every row of the split's UU train file
-#   sbatch src/batch/train.sbatch --model 3.2 --split 42/80_20
-#   sbatch src/batch/train.sbatch --model 3.6 --split 42/80_20     # SWED train file = old data, UU = new
-#   sbatch src/batch/train.sbatch --model 3.1 --data uu:200K       # a whole table's hash-train rows instead
+# Train one Atlas-update model (demo_model_update.ipynb 3.1 / 3.2 / 3.6). Like the ED Atlas it can make a
+# death posterior and / or a diagnosis posterior (one model per Atlas diagnosis target, 930, stacked).
+# From the repo root:
+#   sbatch src/batch/train.sbatch --model 3.1 --split 42/80_20                  # death (the default)
+#   sbatch src/batch/train.sbatch --model 3.2 --split 42/80_20 --target both    # death and diag
+#   sbatch src/batch/train.sbatch --model 3.2 --split 42/80_20 --target diag
+#   sbatch -t 3-00:00:00 src/batch/train.sbatch --model 3.6 --split 42/80_20 --target diag   # 930 joint fits: more time
+#   sbatch src/batch/train.sbatch --model 3.1 --data uu:200K                    # a whole table's hash-train rows instead
 #   sbatch src/batch/train.sbatch --model 3.6 --old swed:1000K --new uu:200K
-# Options: --model 3.1|3.2|3.6 (required)  --split <seed>/<ratio> | --data <table> (3.6: --old / --new)
-#          --source UU|SWED (3.1/3.2 with --split)  --atlas <npz>  --out <npz>  --outcome <column>
-# Output: data/models/<model>_<job id>.npz, e.g. 31_fixed_123456.npz
-# Score it with: sbatch src/batch/score.sbatch --posterior <job id>
+# Options: --model 3.1|3.2|3.6 (required)  --target death|diag|both (default death)
+#          --split <seed>/<ratio> | --data <table> (3.6: --old / --new)  --source UU|SWED (3.1/3.2 with --split)
+#          --atlas <npz> (death)  --atlas-diag <npz> (diag)  --out <npz> (one target only)  --outcome <column>
+# The 4-hour limit suits death; for diag, sbatch -t ... (before the script name) asks for more.
+# Output: data/models/<model>_death_<job id>.npz and / or data/models/<model>_diag_<job id>.npz
+# Score both with: sbatch src/batch/score.sbatch --posterior <job id>
 source "${SLURM_SUBMIT_DIR:-$PWD}/src/batch/_common.sh"
 
 take_flag model "" "$@"
