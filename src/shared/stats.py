@@ -206,57 +206,83 @@ def binary_metrics(y, p):
 
 
 # ----------------------------------------------------------------------------- metrics, many outcomes
+def _outcome_metrics(y, p):
+    """binary_metrics for one outcome, skipping cells with no prediction (NaN in p)."""
+    known = ~np.isnan(p)
+    return binary_metrics(y[known], p[known])
+
+
+def _summary_metrics(per_outcome, Y, P, min_events):
+    """Pooled and mean metrics over outcomes with enough events and non-events."""
+    known = ~np.isnan(P)
+    eligible = [m for m in per_outcome if m["events"] >= min_events and m["n"] - m["events"] >= min_events]
+    summary = {
+        ("summary", "auroc_micro"): auroc(Y[known], P[known]),
+        ("summary", "n_codes"): len(eligible),
+    }
+    for key in METRICS:
+        if key in COUNTS:
+            continue
+        vals = np.array([m[key] for m in eligible], dtype=float)
+        metric = "auroc_macro" if key == "auroc" else key
+        summary[("summary", metric)] = np.nanmean(vals) if np.isfinite(vals).any() else np.nan
+    return summary
+
+
 def _point(Y, P, names, min_events):
     """{(outcome, metric): value} for every outcome, plus "summary" when there are several."""
-    res, per_code = {}, []
+    res, per_outcome = {}, []
     for k, name in enumerate(names):
-        ok = ~np.isnan(P[:, k])
-        m = binary_metrics(Y[ok, k], P[ok, k])
-        res.update({(name, key): v for key, v in m.items()})
-        per_code.append(m)
+        metrics = _outcome_metrics(Y[:, k], P[:, k])
+        res.update({(name, key): value for key, value in metrics.items()})
+        per_outcome.append(metrics)
     if len(names) > 1:
-        ok = ~np.isnan(P)
-        res[("summary", "auroc_micro")] = auroc(Y[ok], P[ok])
-        eligible = [m for m in per_code if m["events"] >= min_events and m["n"] - m["events"] >= min_events]
-        res[("summary", "n_codes")] = len(eligible)
-        for key in METRICS:
-            if key in COUNTS:
-                continue
-            vals = np.array([m[key] for m in eligible], dtype=float)
-            name = "auroc_macro" if key == "auroc" else key
-            res[("summary", name)] = np.nanmean(vals) if np.isfinite(vals).any() else np.nan
+        res.update(_summary_metrics(per_outcome, Y, P, min_events))
     return res
 
 
-def _boot_index(rng, codes, n_clusters, order, starts, counts):
+def _cluster_layout(cluster, n_rows):
+    """Rows grouped by cluster: the order that puts a cluster together, where it starts, how long it is.
+
+    No cluster means each row is its own group, so the bootstrap resamples rows."""
+    if cluster is None:
+        codes = np.arange(n_rows)
+    else:
+        codes = np.unique(cluster, return_inverse=True)[1]
+    order = np.argsort(codes, kind="stable")
+    counts = np.bincount(codes)
+    starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
+    return order, starts, counts
+
+
+def _boot_index(rng, order, starts, counts):
     """Row indices of one bootstrap sample: whole clusters drawn with replacement."""
-    pick = rng.integers(0, n_clusters, n_clusters)
-    lens = counts[pick]
-    offsets = np.repeat(starts[pick] - np.concatenate([[0], np.cumsum(lens)[:-1]]), lens) + np.arange(lens.sum())
-    return order[offsets]
+    drawn = rng.integers(0, len(counts), len(counts))
+    sizes = counts[drawn]
+    start_in_sample = np.concatenate([[0], np.cumsum(sizes)[:-1]])
+    source_row = np.repeat(starts[drawn], sizes)
+    within_cluster = np.arange(sizes.sum()) - np.repeat(start_in_sample, sizes)
+    return order[source_row + within_cluster]
 
 
 def _score(Y, P, cluster, names, n_boot, alpha, min_events, rng):
     point = _point(Y, P, names, min_events)
     if n_boot == 0:
-        return {k: (v, np.nan, np.nan) for k, v in point.items()}
-    codes = np.unique(cluster, return_inverse=True)[1] if cluster is not None else np.arange(len(Y))
-    order = np.argsort(codes, kind="stable")
-    counts = np.bincount(codes)
-    starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
-    draws = {k: np.empty(n_boot) for k in point}
+        return {key: (value, np.nan, np.nan) for key, value in point.items()}
+    order, starts, counts = _cluster_layout(cluster, len(Y))
+    draws = {key: np.empty(n_boot) for key in point}
     for b in range(n_boot):
-        i = _boot_index(rng, codes, len(counts), order, starts, counts)
-        r = _point(Y[i], P[i], names, min_events)
-        for k in draws:
-            draws[k][b] = r.get(k, np.nan)
+        rows = _boot_index(rng, order, starts, counts)
+        resampled = _point(Y[rows], P[rows], names, min_events)
+        for key in draws:
+            draws[key][b] = resampled.get(key, np.nan)
     out = {}
-    for k, v in point.items():
-        if k[1] in COUNTS or k[1] == "n_codes" or np.isnan(draws[k]).all():
-            out[k] = (v, np.nan, np.nan)
+    for key, value in point.items():
+        if key[1] in COUNTS or key[1] == "n_codes" or np.isnan(draws[key]).all():
+            out[key] = (value, np.nan, np.nan)
         else:
-            lo, hi = np.nanquantile(draws[k], [alpha / 2, 1 - alpha / 2])
-            out[k] = (v, lo, hi)
+            lo, hi = np.nanquantile(draws[key], [alpha / 2, 1 - alpha / 2])
+            out[key] = (value, lo, hi)
     return out
 
 

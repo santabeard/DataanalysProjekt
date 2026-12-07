@@ -40,6 +40,9 @@ archive
 
 # --- run artefacts -------------------------------------------------------
 *.log
+/data/
+/logs/*
+!/logs/.gitkeep
 .ipynb_checkpoints/
 .freebuff/
 
@@ -53,3 +56,6 @@ src/resources/ed_atlas.zip
 
 # --- sftp transfer staging area ------------------------------------------
 sftp/
+
+# --- personal teaching workspace (/teach), never committed --------------
+lessons/

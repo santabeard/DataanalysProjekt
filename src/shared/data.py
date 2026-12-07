@@ -6,20 +6,23 @@ UU share.
 Sections:
   constants    the vitals, the 30-day window, the patient ID column per source
   files        guard_output, atomic_write, read_subset
-  tables       size_label, train_clean_path, train_clean_label, source_of
+  tables       size_label, train_clean_path, train_clean_label, split_file, source_of
+  outputs      run_id, output_path, posterior_outputs, posterior_paths
   patients     sample_patients, split_by_hash, split_by_shuffle, parse_ratio
   build        first_vitals, complaint_rows, assign_diag_class, first_within_30d, codes_within_30d
 """
 import hashlib
+import os
 import re
 import sys
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from shared.paths import DATA, ROOT, TRAIN, UU_DATA
+from shared.paths import DATA, MODELS, ROOT, TRAIN, UU_DATA
 from shared.report import log
 
 # ----------------------------------------------------------------------------- constants
@@ -32,6 +35,9 @@ VITAL_SNOMED = {
     "65653002": "pulse",
     "86290005": "resp_rate",
 }
+# spo2 284032008 has two types of measurments spo2 and spo2 on oxygen gas, they are mapped the the
+# same code since that is how they are mapped in the SNOMED mapping. 
+
 # Consciousness (SNOMED 6942003) is not used: SWED records it on RETTS and NEWS scales, UU as AVPU,
 # with no shared scale (decision in PIPELINE.md section 15).
 
@@ -56,6 +62,13 @@ ICD10_CHAPTERS = [  # WHO ICD-10 chapter ranges, by first three characters
     ("U00", "U99", "special_purposes"), ("V01", "Y98", "external_causes"),
     ("Z00", "Z99", "health_status_factors"),
 ]
+ICD10_CHAPTER_NUMBER = {  # WHO chapter numbers I-XXII, as the ED Atlas names its chapter targets ('09')
+    "infectious": "01", "neoplasm": "02", "blood_immune": "03", "endocrine_metabolic": "04",
+    "mental_behavioural": "05", "nervous_system": "06", "eye": "07", "ear": "08", "circulatory": "09",
+    "respiratory": "10", "digestive": "11", "skin": "12", "musculoskeletal": "13", "genitourinary": "14",
+    "pregnancy_childbirth": "15", "perinatal": "16", "congenital": "17", "symptoms_signs": "18",
+    "injury_poisoning": "19", "external_causes": "20", "health_status_factors": "21", "special_purposes": "22",
+}
 
 
 # ----------------------------------------------------------------------------- files
@@ -133,6 +146,57 @@ def train_clean_label(path):
         if name.endswith(suffix):
             return name[: -len(suffix)]
     return Path(path).stem
+
+
+def split_file(split, source, side, train_dir=TRAIN):
+    """A file written by train_test_split.py, as a string.
+
+    split is '<seed>/<ratio>', e.g. '42/80_20' (or '42/80/20'), source UU or SWED, side train or test:
+      '42/80_20', 'UU', 'test'   <train_dir>/42_train_test_split/UU/80_20_uu_test.parquet
+    """
+    seed, _, ratio = str(split).partition("/")
+    if not seed.isdigit() or not ratio:
+        sys.exit(f"bad split '{split}': give <seed>/<ratio>, e.g. 42/80_20")
+    train_pct, test_pct = parse_ratio(ratio)
+    src = source.upper()
+    path = Path(train_dir) / f"{seed}_train_test_split" / src / f"{train_pct}_{test_pct}_{src.lower()}_{side}.parquet"
+    if not path.exists():
+        sys.exit(f"no split file {path}; make it with: sbatch src/batch/split.sbatch --seed {seed} --ratio {train_pct}/{test_pct}")
+    return str(path)
+
+
+# ----------------------------------------------------------------------------- outputs
+def run_id():
+    """The Slurm job id, or the time when not run by Slurm: makes output names unique."""
+    return os.environ.get("SLURM_JOB_ID") or datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def output_path(folder, name):
+    """<folder>/<name>, creating the folder."""
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    return Path(folder) / name
+
+
+def posterior_outputs(target, out, stem, models_dir=MODELS):
+    """{'death': path, 'diag': path} for --target death | diag | both: <models_dir>/<stem>_<kind>_<job id>.npz.
+    --out names the file instead, so it goes with one target only."""
+    kinds = ["death", "diag"] if target == "both" else [target]
+    if out and len(kinds) > 1:
+        sys.exit("--out names one file: with --target both, leave it out")
+    return {k: Path(out) if out else output_path(models_dir, f"{stem}_{k}_{run_id()}.npz") for k in kinds}
+
+
+def posterior_paths(arg, models_dir=MODELS):
+    """The posterior .npz files to score: a path, or every <models_dir>/*_<id>.npz of a training job id
+    (a job with --target both made a death and a diag posterior)."""
+    if not str(arg).isdigit():
+        if not Path(arg).exists():
+            sys.exit(f"no posterior {arg}")
+        return [str(arg)]
+    found = sorted(Path(models_dir).glob(f"*_{arg}.npz"))
+    if not found:
+        sys.exit(f"job {arg}: no posterior *_{arg}.npz in {models_dir}; give the path instead")
+    return [str(p) for p in found]
 
 
 def source_of(columns):

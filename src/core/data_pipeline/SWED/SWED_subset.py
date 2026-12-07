@@ -39,6 +39,9 @@ from shared.data import VITAL_SNOMED, atomic_write, guard_output, sample_patient
 from shared.paths import DATA, INTERIM, REF, WORK  # noqa: E402
 from shared.report import log  # noqa: E402
 
+BATCH_ROWS = 2_000_000
+READ_BUFFER = 64 * 1024 * 1024
+
 
 def find_tables():
     """Every copy_<table>.parquet in the raw folder, as table names: ['ehr_sos_lab', ...]."""
@@ -67,7 +70,7 @@ def vital_term_map():
 
 
 def subset_table(name, ids, dst, terms, snomed_ids):
-    pf = pq.ParquetFile(raw_table(name), buffer_size=64 * 1024 * 1024)
+    pf = pq.ParquetFile(raw_table(name), buffer_size=READ_BUFFER)
     schema = pf.schema_arrow
     if "lopnr_swed" not in schema.names:
         log(f"skip {name}: no lopnr_swed column, so it can't be matched to patients")
@@ -79,7 +82,7 @@ def subset_table(name, ids, dst, terms, snomed_ids):
     kept = n_vitals = 0
     # only a finished table gets its final name, so reruns can skip it
     with atomic_write(dst) as tmp, pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
-        for batch in pf.iter_batches(batch_size=2_000_000):
+        for batch in pf.iter_batches(batch_size=BATCH_ROWS):
             # cast so tables storing lopnr_swed as integers match the float sample IDs too
             batch = batch.filter(pc.is_in(batch.column("lopnr_swed").cast(pa.float64()), value_set=ids))
             if add_snomed:

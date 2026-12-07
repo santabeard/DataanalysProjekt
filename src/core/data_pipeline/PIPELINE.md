@@ -148,8 +148,8 @@ train/<label>_train_clean.parquet               train/<label>_uu_train_clean.par
 | `UU/UU_build_train_clean.py` | UU subsets (+ SWED code list) | `train/<label>_uu_train_clean.parquet` | Same as the SWED build, using the same shared functions |
 | `SWED/SWED_check_train_clean.py` | a `train_clean` | screen | Checks the design rules hold (section 11) |
 | `SWED/SWED_synthetic_info.py` | SWED `train_clean` | `interim/<label>_synthetic_info.json` | Privacy-guarded summary statistics, for building synthetic data |
-| `SWED/batch/*.sbatch`, `UU/batch/*.sbatch` | – | Slurm logs | Run the scripts as Bianca jobs (section 12) |
-| `UU/batch/UU_profile.sbatch` | `raw/uu_data/` | log only | One-off, privacy-safe description of the UU tables |
+| `src/batch/*.sbatch` | – | `<repo>/logs/` | Run the scripts as Bianca jobs (section 12, `src/batch/README.md`) |
+| `UU/UU_profile.py` (`src/batch/uu_profile.sbatch`) | `raw/uu_data/` | log only | One-off, privacy-safe description of the UU tables |
 
 ---
 
@@ -378,20 +378,21 @@ It also prints the share of visits with each vital sign.
 
 ## 12. How to run (on Bianca)
 
-Submit each job from its own pipeline folder — SWED jobs from `.../data_pipeline/SWED`, UU jobs from `.../data_pipeline/UU`:
+Every job is a script in `src/batch/`, submitted from the repo root; logs go to `<repo>/logs/`. All options are named flags (`src/batch/README.md` lists them; `bash src/batch/<script>.sbatch -h` prints one script's usage):
 
-| Goal | Command (from) |
+| Goal | Command (from the repo root) |
 |---|---|
-| SWED subset, 100,000 patients | `cd .../data_pipeline/SWED && sbatch batch/SWED_subset.sbatch --n 100000` |
-| SWED train_clean + checks | `cd .../data_pipeline/SWED && sbatch batch/SWED_build_train_clean.sbatch 100K` (after the subset finished) |
-| UU subset + train_clean + checks | `cd .../data_pipeline/UU && sbatch batch/UU_pipeline.sbatch 100000` |
-| Redo some SWED tables | `cd .../data_pipeline/SWED && sbatch batch/SWED_subset.sbatch --n 100000 --overwrite --tables ehr_karolinska_meas` |
+| SWED subset, 100,000 patients | `sbatch src/batch/swed_subset.sbatch --n 100000` |
+| SWED train_clean + checks | `sbatch src/batch/swed_build.sbatch --label 100K` (after the subset finished) |
+| UU subset + train_clean + checks | `sbatch src/batch/uu_pipeline.sbatch --n 100000` |
+| Redo some SWED tables | `sbatch src/batch/swed_subset.sbatch --n 100000 --overwrite --tables ehr_karolinska_meas` |
+| Train/test split by patient | `sbatch src/batch/split.sbatch --data uu:100K,swed:100K --seed 42 --ratio 80/20` |
 | Watch the queue | `watch -n 5 squeue -u theon` |
-| Follow a log | `tail -f <jobname>_<jobid>.log` |
+| Follow a log | `tail -f logs/<jobname>_<jobid>.log` |
 
-- `SWED_subset.sbatch` passes everything after the file name to `SWED_subset.py`.
-- The build job takes the **label** (`100K`), the UU job takes the **patient count** (`100000`).
-- Scripts can also be run directly from their folder: `cd SWED && python3 SWED_subset.py --n 1000`, `python3 SWED_build_train_clean.py --label 1K`. Each script puts `src/` on `sys.path`, so `shared.*` and `core.data_pipeline.common` resolve.
+- `swed_subset.sbatch` passes every option to `SWED_subset.py`; relative paths (`--out data/interim/10K`) are from the repo root.
+- The build job takes the **label** (`--label 100K`), the UU job the **patient count** (`--n 100000`).
+- Scripts can also be run directly: `python3 src/core/data_pipeline/SWED/SWED_subset.py --n 1000`. Each script puts `src/` on `sys.path`, so `shared.*` and `core.data_pipeline.common` resolve. `SWED_subset.py` reads `out/exclude_lopnr.csv` from `$SWED_WORK` (the batch jobs set it to `src/core/data_pipeline/SWED`; otherwise the current folder).
 
 ### Main options
 
