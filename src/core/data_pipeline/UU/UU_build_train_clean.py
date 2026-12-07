@@ -94,6 +94,35 @@ def to_swed_level(code, vocab, blocks):
     return base3, "fallback"
 
 
+def swed_blocks(vocab):
+    """SWED range codes ('C15-C26') as (start number, end number, code). Same letter only."""
+    blocks = []
+    for code in vocab:
+        match = re.match(r"^([A-Z])(\d{2})-([A-Z])(\d{2})$", code)
+        if match and match.group(1) == match.group(3):
+            blocks.append((int(match.group(2)), int(match.group(4)), code))
+    return blocks
+
+
+def log_swed_level(care, level_of):
+    """How the mapping came out: 4-character, 3-character, block, or a 3-character code SWED never uses."""
+    how = care["MainDiagnosis"].map(level_of).value_counts(normalize=True)
+    log(f"specialist care contacts with a diagnosis: {len(care):,}; mapped to SWED level: "
+        + ", ".join(f"{k} {v:.1%}" for k, v in how.items()))
+    fallback = care.loc[care["MainDiagnosis"].map(level_of) == "fallback", "Hdia"]
+    if len(fallback):
+        log("  most common codes with no SWED match (kept as 3 characters): "
+            + ", ".join(f"{c} ({n:,})" for c, n in fallback.value_counts().head(10).items() if n >= 10))
+
+
+def attach_swed_hdia(care, vocab):
+    """Add Hdia: each MainDiagnosis written at the detail SWED stores."""
+    mapped = {code: to_swed_level(code, vocab, swed_blocks(vocab)) for code in care["MainDiagnosis"].unique()}
+    care["Hdia"] = care["MainDiagnosis"].map({code: hdia for code, (hdia, _) in mapped.items()})
+    log_swed_level(care, {code: how for code, (_, how) in mapped.items()})
+    return care
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--subset-dir", type=Path, default=INTERIM, help="where UU_subset.py wrote <label>_UU_SUB_*")
@@ -137,21 +166,7 @@ def main():
     # -- diagnosis: first specialist-care MainDiagnosis within 30 days, at SWED's level --
     care = read("healthcarevisits", ["PersonId", "AdmissionDate", "MainDiagnosis", "Type"])
     care = care[care["Type"].isin(SPECIALIST_CARE) & care["MainDiagnosis"].notna()]
-    vocab = swed_hdia_vocab(args.subset_dir / "swed_hdia_vocab.csv")
-    blocks = []
-    for b in vocab:
-        bm = re.match(r"^([A-Z])(\d{2})-([A-Z])(\d{2})$", b)
-        if bm and bm.group(1) == bm.group(3):
-            blocks.append((int(bm.group(2)), int(bm.group(4)), b))
-    mapped = {c: to_swed_level(c, vocab, blocks) for c in care["MainDiagnosis"].unique()}
-    care["Hdia"] = care["MainDiagnosis"].map({c: m[0] for c, m in mapped.items()})
-    how = care["MainDiagnosis"].map({c: m[1] for c, m in mapped.items()}).value_counts(normalize=True)
-    log(f"specialist care contacts with a diagnosis: {len(care):,}; mapped to SWED level: "
-        + ", ".join(f"{k} {v:.1%}" for k, v in how.items()))
-    fallback = care.loc[care["MainDiagnosis"].map({c: m[1] for c, m in mapped.items()}) == "fallback", "Hdia"]
-    if len(fallback):
-        log("  most common codes with no SWED match (kept as 3 characters): "
-            + ", ".join(f"{c} ({n:,})" for c, n in fallback.value_counts().head(10).items() if n >= 10))
+    care = attach_swed_hdia(care, swed_hdia_vocab(args.subset_dir / "swed_hdia_vocab.csv"))
 
     diag = first_within_30d(visits, care[["PersonId", "AdmissionDate", "Hdia"]].dropna(subset=["Hdia"]),
                             "AdmissionDate", key="PersonId")

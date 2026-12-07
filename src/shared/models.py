@@ -59,6 +59,8 @@ SHOWN = ["n", "events", "prevalence", "auroc", "log_loss", "brier", "bss", "oe",
 
 AGE_MIN, AGE_MAX = 18, 109          # the Atlas's age grid (EdAtlas._validate_age raises outside it)
 OTHER_SCTID = "nosct:other"         # the Atlas's catch-all symptom cell
+BASE_DIMS = 10                      # atlas_design: intercept, male, age spline (4), male x age spline (4)
+SPLINE_DIMS = 4
 
 
 # ----------------------------------------------------------------------------- Atlas
@@ -74,7 +76,7 @@ class MortalityPosterior(object):
         self.sctids = d["sctids"].tolist()
         self.cr_basis = d["cr_basis"].astype(np.float64)
         self.index = {s: i for i, s in enumerate(self.sctids)}
-        self.sym_dims = atlas_sym_dims(len(self.sctids))                # (S, 10)
+        self.sym_dims = atlas_sym_dims(len(self.sctids))                # (complaints, BASE_DIMS)
 
     def design(self, age, is_male):
         return atlas_design(self.cr_basis, age, is_male)
@@ -82,11 +84,12 @@ class MortalityPosterior(object):
     def mu_sigma(self, age, is_male, si):
         x = self.design(age, is_male)
         si = np.asarray(si, dtype=np.int64)
-        beta_sym = self.beta_mean[self.sym_dims[si]]                    # (n, 10)
-        mu = x.dot(self.beta_mean[:10]) + (x * beta_sym).sum(axis=1)
-        var = ((x.dot(self.base_cov)) * x).sum(axis=1)
-        var = var + np.einsum("ni,nij,nj->n", x, self.sym_covs[si], x)
-        var = var + 2.0 * np.einsum("ni,nij,nj->n", x, self.cross_covs[si], x)
+        symptom_beta = self.beta_mean[self.sym_dims[si]]                # (n, BASE_DIMS)
+        mu = x.dot(self.beta_mean[:BASE_DIMS]) + (x * symptom_beta).sum(axis=1)
+        base_var = ((x.dot(self.base_cov)) * x).sum(axis=1)
+        symptom_var = np.einsum("ni,nij,nj->n", x, self.sym_covs[si], x)
+        cross_var = np.einsum("ni,nij,nj->n", x, self.cross_covs[si], x)
+        var = base_var + symptom_var + 2.0 * cross_var
         return mu, np.sqrt(np.maximum(var, 0.0))
 
 
@@ -98,11 +101,17 @@ def atlas_design(cr_basis, age, is_male):
 
 
 def atlas_sym_dims(n_symptoms):
-    """(S, 10): the beta dimensions of each complaint, in the patsy layout of the Atlas posteriors."""
-    S, si = n_symptoms, np.arange(n_symptoms)
-    return np.column_stack([10 + si, 10 + S + si]
-                           + [10 + 2 * S + 4 * si + j for j in range(4)]
-                           + [10 + 6 * S + 4 * si + j for j in range(4)])
+    """(n_symptoms, BASE_DIMS) beta columns of each complaint, in the Atlas patsy order.
+
+    The first BASE_DIMS columns are the shared design. After those, each complaint has an
+    intercept, a male term, four age-spline terms and four male-by-spline terms.
+    """
+    symptom = np.arange(n_symptoms)
+    intercept = BASE_DIMS + symptom
+    male = BASE_DIMS + n_symptoms + symptom
+    age_spline = [BASE_DIMS + 2 * n_symptoms + SPLINE_DIMS * symptom + j for j in range(SPLINE_DIMS)]
+    male_spline = [BASE_DIMS + 6 * n_symptoms + SPLINE_DIMS * symptom + j for j in range(SPLINE_DIMS)]
+    return np.column_stack([intercept, male, *age_spline, *male_spline])
 
 
 def atlas_complaint_index(df, index):
@@ -137,32 +146,52 @@ class DiagnosisPosterior(object):
 
     def mu_target(self, j, x, si):
         """(n,) log-odds mean of target j (a position in self.codes) per row; x = atlas_design rows."""
-        b = self.beta[j]
-        return x.dot(b[:10]) + (x * b[self.sym_dims[np.asarray(si, dtype=np.int64)]]).sum(axis=1)
+        beta = self.beta[j]
+        symptom_beta = beta[self.sym_dims[np.asarray(si, dtype=np.int64)]]
+        return x.dot(beta[:BASE_DIMS]) + (x * symptom_beta).sum(axis=1)
+
+    def covariance_blocks(self):
+        """(base, symptom, cross) covariances for the selected targets. Read only when an sd is needed."""
+        stored = np.load(self.path)
+        base = stored["base_covs"][self.k].astype(np.float64)                 # (targets, BASE_DIMS, BASE_DIMS)
+        return base, stored["sym_covs"][self.k], stored["cross_covs"][self.k]
 
     def mu_sigma(self, age, is_male, si, with_sigma=False):
         """(n, K) log-odds mean per row and target, and its sd if with_sigma (else None).
 
-        Rows are handled one complaint at a time: each complaint uses its own 10 of beta's dims."""
+        Rows are handled one complaint at a time: each complaint uses its own BASE_DIMS of beta."""
         x = atlas_design(self.cr_basis, age, is_male)
         si = np.asarray(si, dtype=np.int64)
-        mu = x.dot(self.beta[:, :10].T)                                      # (n, K), the base part
-        sd = None
-        if with_sigma:  # the covariance blocks are large, so they are read only when needed
-            d = np.load(self.path)
-            base_cov = d["base_covs"][self.k].astype(np.float64)            # (K, 10, 10)
-            sym_covs, cross_covs = d["sym_covs"][self.k], d["cross_covs"][self.k]   # (K, S, 10, 10)
-            var = np.einsum("ni,kij,nj->nk", x, base_cov, x)
-        for s in np.unique(si):
-            r = si == s
-            mu[r] += x[r].dot(self.beta[:, self.sym_dims[s]].T)
-            if with_sigma:
-                xs = x[r]
-                var[r] += np.einsum("ni,kij,nj->nk", xs, sym_covs[:, s].astype(np.float64), xs)
-                var[r] += 2.0 * np.einsum("ni,kij,nj->nk", xs, cross_covs[:, s].astype(np.float64), xs)
+        mu = x.dot(self.beta[:, :BASE_DIMS].T)                                # (n, targets), the base part
+        var = sym_covs = cross_covs = None
         if with_sigma:
-            sd = np.sqrt(np.maximum(var, 0.0))
+            base_cov, sym_covs, cross_covs = self.covariance_blocks()
+            var = np.einsum("ni,kij,nj->nk", x, base_cov, x)
+        for symptom in np.unique(si):
+            rows = si == symptom
+            x_rows = x[rows]
+            mu[rows] += x_rows.dot(self.beta[:, self.sym_dims[symptom]].T)
+            if with_sigma:
+                symptom_var = np.einsum("ni,kij,nj->nk", x_rows, sym_covs[:, symptom].astype(np.float64), x_rows)
+                cross_var = np.einsum("ni,kij,nj->nk", x_rows, cross_covs[:, symptom].astype(np.float64), x_rows)
+                var[rows] += symptom_var + 2.0 * cross_var
+        sd = np.sqrt(np.maximum(var, 0.0)) if with_sigma else None
         return mu, sd
+
+
+def target_positions(code, index, blocks):
+    """Positions in `index` that this code counts for: its 3-character code, containing blocks, chapter.
+
+    A block code ('C15-C26') has no single 3-character target. R and Z are not passed in."""
+    start, _, end = code.partition("-")
+    start, end = start[:3], (end or start)[:3]
+    positions = [j for block_start, block_end, j in blocks if block_start <= start and end <= block_end]
+    if start == end and start in index:
+        positions.append(index[start])
+    chapter = ICD10_CHAPTER_NUMBER.get(icd10_chapter(start))
+    if chapter in index:
+        positions.append(index[chapter])
+    return positions
 
 
 def atlas_diag_labels(code_lists, targets):
@@ -173,33 +202,25 @@ def atlas_diag_labels(code_lists, targets):
     first, as the Atlas has none; NODIAG is a visit with no code left. A SWED block code ('C15-C26')
     counts for the blocks containing it and its chapter, but no 3-character target: which code it
     was is not known."""
-    col = {t: j for j, t in enumerate(targets)}
-    blocks = [(t.split("-")[0], t.split("-")[1], j) for t, j in col.items() if "-" in t]
+    index = {target: j for j, target in enumerate(targets)}
+    blocks = [(target.split("-")[0], target.split("-")[1], j) for target, j in index.items() if "-" in target]
     cache = {}
 
-    def hits(code):
+    def positions(code):
         if code not in cache:
-            lo, _, hi = code.partition("-")
-            lo, hi = lo[:3], (hi or lo)[:3]
-            js = [j for a, b, j in blocks if a <= lo and hi <= b]
-            if lo == hi and lo in col:
-                js.append(col[lo])
-            chapter = ICD10_CHAPTER_NUMBER.get(icd10_chapter(lo))
-            if chapter in col:
-                js.append(col[chapter])
-            cache[code] = js
+            cache[code] = target_positions(code, index, blocks)
         return cache[code]
 
-    Y = np.zeros((len(code_lists), len(targets)), dtype=np.int8)
-    nodiag = col.get("NODIAG")
+    labels = np.zeros((len(code_lists), len(targets)), dtype=np.int8)
+    nodiag = index.get("NODIAG")
     for i, codes in enumerate(code_lists):
         kept = [str(c).strip().upper() for c in (codes if codes is not None else [])]
         kept = [c for c in kept if c and c[0] not in "RZ"]
-        for c in kept:
-            Y[i, hits(c)] = 1
+        for code in kept:
+            labels[i, positions(code)] = 1
         if nodiag is not None and not kept:
-            Y[i, nodiag] = 1
-    return Y
+            labels[i, nodiag] = 1
+    return labels
 
 
 def diag_row_labels(df, table, codes):

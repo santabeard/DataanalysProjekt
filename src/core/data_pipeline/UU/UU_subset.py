@@ -30,10 +30,8 @@ files are skipped on rerun (pass --overwrite to redo them).
 """
 
 import argparse
-import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -50,6 +48,10 @@ from shared.report import log  # noqa: E402
 
 EDVISIT_COLUMNS = ["PersonId", "ContactId", "ED_VisitDateTime", "ED_VisitDuration", "AgeAtED_Visit",
                    "Sex", "ED_PresentedComplaint", "DateOfDeath", "NameEDHospital"]
+CARE_COLUMNS = ["PersonId", "HospitalEpisodeId", "AdmissionDate", "MainDiagnosis", "Type"]
+
+BATCH_ROWS = 2_000_000
+READ_BUFFER = 64 * 1024 * 1024
 
 
 def sample_uu_patients(n, seed):
@@ -58,42 +60,53 @@ def sample_uu_patients(n, seed):
     return sample_patients(ids, n, seed)
 
 
+def complaint_phrase(sctid, text):
+    """One mapped code as "text [sctid]", or None when the id is empty."""
+    if pd.isna(sctid) or not sctid.strip():
+        return None
+    sctid = sctid.strip()
+    # Some ids are stored as floats in the csv, so they arrive as "123.0".
+    if sctid.endswith(".0"):
+        sctid = sctid[:-2]
+    label = text.strip() if pd.notna(text) else ""
+    return f"{label} [{sctid}]".strip()
+
+
 def complaint_map():
-    """Complaint text -> "text [sctid]" (or "a [x]+b [y]"), from complaints_combined.csv."""
-    m = pd.read_csv(REF / "complaints_combined.csv", dtype=str)
-    out = {}
-    for _, row in m.iterrows():
-        parts = []
-        for i in (1, 2):
-            sctid, text = row[f"SNOMED_ID{i}_merged"], row[f"SNOMED_ID{i}_text_merged"]
-            if pd.notna(sctid) and sctid.strip():
-                sctid = sctid.strip()
-                sctid = sctid[:-2] if sctid.endswith(".0") else sctid
-                parts.append(f"{text.strip() if pd.notna(text) else ''} [{sctid}]".strip())
-        if parts and pd.notna(row["Presented_complaint"]):
-            out[row["Presented_complaint"].strip()] = "+".join(parts)
-    log(f"complaint map: {len(out):,} complaint texts with a SNOMED code")
-    return out
+    """Complaint text -> "text [sctid]", or "a [x]+b [y]" when the row has two codes."""
+    table = pd.read_csv(REF / "complaints_combined.csv", dtype=str)
+    mapped = {}
+    for _, row in table.iterrows():
+        phrases = [complaint_phrase(row[f"SNOMED_ID{i}_merged"], row[f"SNOMED_ID{i}_text_merged"]) for i in (1, 2)]
+        phrases = [phrase for phrase in phrases if phrase]
+        complaint = row["Presented_complaint"]
+        if phrases and pd.notna(complaint):
+            mapped[complaint.strip()] = "+".join(phrases)
+    log(f"complaint map: {len(mapped):,} complaint texts with a SNOMED code")
+    return mapped
 
 
-def as_strings(table):
-    """Dictionary-encoded columns -> plain strings, so pandas gets str, not categorical."""
+def plain_string_columns(table):
+    """Dictionary-encoded columns become plain strings, so pandas gets str, not categorical."""
     for i, field in enumerate(table.schema):
         if pa.types.is_dictionary(field.type):
             table = table.set_column(i, field.name, pc.cast(table.column(i), pa.string()))
     return table
 
 
+def rows_for_patients(table, ids):
+    return table.filter(pc.is_in(table.column("PersonId"), value_set=ids))
+
+
 def subset_edvisit(ids, dst):
     table = pq.read_table(uu_raw_table("edvisit"), columns=EDVISIT_COLUMNS)
-    table = as_strings(table.filter(pc.is_in(table.column("PersonId"), value_set=ids)))
-    visits = table.to_pandas()
+    visits = plain_string_columns(rows_for_patients(table, ids)).to_pandas()
 
-    raw = visits["ED_PresentedComplaint"].str.strip()
-    visits["complaint_snomed"] = raw.map(complaint_map())
-    unmapped = raw[raw.notna() & visits["complaint_snomed"].isna()]
+    complaint = visits["ED_PresentedComplaint"].str.strip()
+    visits["complaint_snomed"] = complaint.map(complaint_map())
+    unmapped = complaint[complaint.notna() & visits["complaint_snomed"].isna()]
     log(f"edvisit: {len(visits):,} visits; complaint mapped to SNOMED for "
-        f"{visits['complaint_snomed'].notna().mean():.1%}, no complaint {raw.isna().mean():.1%}, "
+        f"{visits['complaint_snomed'].notna().mean():.1%}, no complaint {complaint.isna().mean():.1%}, "
         f"text with no SNOMED code {len(unmapped) / max(len(visits), 1):.1%}")
     for text, n in unmapped.value_counts().head(15).items():
         if n >= 10:  # complaint category names, not patient data
@@ -104,63 +117,96 @@ def subset_edvisit(ids, dst):
     log(f"wrote {dst.name}")
 
 
-def subset_measurements(ids, dst):
-    pf = pq.ParquetFile(uu_raw_table("measurements"), buffer_size=64 * 1024 * 1024)
-    result_cols = sorted({col for pairs in UU_MEASUREMENT_SNOMED.values() for col, _ in pairs} | {UU_O2_FLOW[1]})
-    read_cols = ["PersonId", "NameOfMeasurement", "DateTimeOfMeasurement"] + result_cols
-    schema = pa.schema([
-        ("PersonId", pf.schema_arrow.field("PersonId").type),
-        ("DateTimeOfMeasurement", pf.schema_arrow.field("DateTimeOfMeasurement").type),
+def reading_schema(source):
+    """One vital reading. o2_flow is l/min on SpO2 and null on every other measurement."""
+    return pa.schema([
+        ("PersonId", source.field("PersonId").type),
+        ("DateTimeOfMeasurement", source.field("DateTimeOfMeasurement").type),
         ("NameOfMeasurement", pa.string()),
         ("source_column", pa.string()),
         ("value_num", pa.float64()),
         ("vitals_snomed", pa.string()),
-        ("o2_flow", pa.float64()),  # oxygen flow in l/min on SpO2 readings; null on the rest
+        ("o2_flow", pa.float64()),
     ])
 
+
+def oxygen_flow(rows, measurement):
+    """l/min on an Indirekt oximetri row; null on every other measurement."""
+    name, column = UU_O2_FLOW
+    if measurement != name:
+        return pa.nulls(rows.num_rows, pa.float64())
+    return pc.cast(rows.column(column), pa.float64())
+
+
+def reading_batch(rows, measurement, column, sctid, flow, schema):
+    """One output batch: this result column, its SNOMED id, and the oxygen flow."""
+    n = rows.num_rows
+    by_name = {
+        "PersonId": rows.column("PersonId"),
+        "DateTimeOfMeasurement": rows.column("DateTimeOfMeasurement"),
+        "NameOfMeasurement": pa.array([measurement] * n, pa.string()),
+        "source_column": pa.array([column] * n, pa.string()),
+        "value_num": pc.cast(rows.column(column), pa.float64()),
+        "vitals_snomed": pa.array([sctid] * n, pa.string()),
+        "o2_flow": flow,
+    }
+    return pa.RecordBatch.from_arrays([by_name[name] for name in schema.names], schema=schema)
+
+
+def vital_readings(batch, schema):
+    """Yield (measurement, result column, batch) for each vital name in this batch.
+
+    Blodtryck yields two batches, systolic and diastolic, from the same rows.
+    """
+    names = pc.cast(batch.column("NameOfMeasurement"), pa.string())
+    for measurement, pairs in UU_MEASUREMENT_SNOMED.items():
+        rows = batch.filter(pc.equal(names, pa.scalar(measurement, pa.string())))
+        if rows.num_rows == 0:
+            continue
+        flow = oxygen_flow(rows, measurement)
+        for column, sctid in pairs:
+            yield measurement, column, reading_batch(rows, measurement, column, sctid, flow, schema)
+
+
+def measurement_columns():
+    result_columns = {column for pairs in UU_MEASUREMENT_SNOMED.values() for column, _ in pairs}
+    return ["PersonId", "NameOfMeasurement", "DateTimeOfMeasurement"] + sorted(result_columns | {UU_O2_FLOW[1]})
+
+
+def subset_measurements(ids, dst):
+    pf = pq.ParquetFile(uu_raw_table("measurements"), buffer_size=READ_BUFFER)
+    schema = reading_schema(pf.schema_arrow)
     counts = {}
     with atomic_write(dst) as tmp, pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
-        for batch in pf.iter_batches(batch_size=2_000_000, columns=read_cols):
-            batch = batch.filter(pc.is_in(batch.column("PersonId"), value_set=ids))
-            names = pc.cast(batch.column("NameOfMeasurement"), pa.string())
-            for name, pairs in UU_MEASUREMENT_SNOMED.items():
-                sub = batch.filter(pc.equal(names, pa.scalar(name, pa.string())))
-                n = sub.num_rows
-                if not n:
-                    continue
-                flow = (pc.cast(sub.column(UU_O2_FLOW[1]), pa.float64()) if name == UU_O2_FLOW[0]
-                        else pa.nulls(n, pa.float64()))
-                for col, sctid in pairs:  # one reading per (result column, SNOMED ID)
-                    writer.write_batch(pa.RecordBatch.from_arrays([
-                        sub.column("PersonId"),
-                        sub.column("DateTimeOfMeasurement"),
-                        pa.array([name] * n, pa.string()),
-                        pa.array([col] * n, pa.string()),
-                        pc.cast(sub.column(col), pa.float64()),
-                        pa.array([sctid] * n, pa.string()),
-                        flow,
-                    ], schema=schema))
-                    counts[(name, col)] = counts.get((name, col), 0) + n
-    for (name, col), n in counts.items():
-        log(f"  {name} / {col}: {n:,} readings")
+        for batch in pf.iter_batches(batch_size=BATCH_ROWS, columns=measurement_columns()):
+            for measurement, column, readings in vital_readings(rows_for_patients(batch, ids), schema):
+                writer.write_batch(readings)
+                counts[(measurement, column)] = counts.get((measurement, column), 0) + readings.num_rows
+    for (measurement, column), n in counts.items():
+        log(f"  {measurement} / {column}: {n:,} readings")
     log(f"wrote {dst.name} ({sum(counts.values()):,} readings)")
+
+
+def schema_with_plain_strings(source, columns):
+    """Dictionary and large-string columns as plain string, so batches can be appended."""
+    types = []
+    for name in columns:
+        field_type = source.field(name).type
+        if pa.types.is_dictionary(field_type) or pa.types.is_large_string(field_type):
+            field_type = pa.string()
+        types.append(field_type)
+    return pa.schema(list(zip(columns, types)))
 
 
 def subset_healthcarevisits(ids, dst):
     """Care contacts of the sampled patients, streamed (19M rows in the full table)."""
-    pf = pq.ParquetFile(uu_raw_table("healthcarevisits"), buffer_size=64 * 1024 * 1024)
-    src = pf.schema_arrow
-    columns = ["PersonId", "HospitalEpisodeId", "AdmissionDate", "MainDiagnosis", "Type"]
-    # text columns as plain strings: dictionary columns can't be appended batch by batch reliably
-    types = [pa.string() if (pa.types.is_dictionary(src.field(c).type) or pa.types.is_large_string(src.field(c).type))
-             else src.field(c).type for c in columns]
-    schema = pa.schema(list(zip(columns, types)))
-
+    pf = pq.ParquetFile(uu_raw_table("healthcarevisits"), buffer_size=READ_BUFFER)
+    schema = schema_with_plain_strings(pf.schema_arrow, CARE_COLUMNS)
     kept = 0
     with atomic_write(dst) as tmp, pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
-        for batch in pf.iter_batches(batch_size=2_000_000, columns=columns):
-            batch = batch.filter(pc.is_in(batch.column("PersonId"), value_set=ids))
-            arrays = [pc.cast(batch.column(c), t) for c, t in zip(columns, types)]
+        for batch in pf.iter_batches(batch_size=BATCH_ROWS, columns=CARE_COLUMNS):
+            batch = rows_for_patients(batch, ids)
+            arrays = [pc.cast(batch.column(name), typ) for name, typ in zip(schema.names, schema.types)]
             writer.write_batch(pa.RecordBatch.from_arrays(arrays, schema=schema))
             kept += batch.num_rows
     log(f"wrote {dst.name} ({kept:,} of {pf.metadata.num_rows:,} care contacts)")
@@ -179,7 +225,7 @@ def main():
     label = size_label(args.n)
     ids_csv = args.out / f"{label}_uu_sample_personid.csv"
     if ids_csv.exists():
-        picked = pd.read_csv(ids_csv)["PersonId"].to_numpy(dtype=np.int64)
+        picked = pd.read_csv(ids_csv)["PersonId"].to_numpy(dtype="int64")
         log(f"reusing {len(picked):,} patients from {ids_csv}")
     else:
         picked = sample_uu_patients(args.n, args.seed)
@@ -187,13 +233,13 @@ def main():
         log(f"sampled {len(picked):,} patients (seed {args.seed}) -> {ids_csv.name}")
     ids = pa.array(picked, type=pa.int64())
 
-    for name, fn in [("edvisit", subset_edvisit), ("measurements", subset_measurements),
-                     ("healthcarevisits", subset_healthcarevisits)]:
+    for name, subset in [("edvisit", subset_edvisit), ("measurements", subset_measurements),
+                         ("healthcarevisits", subset_healthcarevisits)]:
         dst = args.out / f"{label}_UU_SUB_{name}.parquet"
         if dst.exists() and not args.overwrite:
             log(f"skip {name}: {dst.name} already exists")
         else:
-            fn(ids, dst)
+            subset(ids, dst)
 
 
 if __name__ == "__main__":

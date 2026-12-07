@@ -42,65 +42,91 @@ from shared.report import log  # noqa: E402
 from shared.stats import binomial, laplace_cov, logistic_laplace, newton_map  # noqa: E402
 
 
-def fit_hier(Xo, eo, no, Xn, en, nn, pb, pv):
-    """The joint Laplace fit. Returns theta's mean and covariance (the model for new patients), the
-    mode of all parameters, their covariance, and the slices of beta and log tau in them."""
-    pt = pb + pv
-    # non-centred: theta_base = beta + tau * delta, delta ~ N(0, I). The same model as
-    # theta_base ~ N(beta, tau^2 I), but its density stays bounded as tau -> 0, so the mode exists.
-    ib, idl, iv, iu = slice(0, pb), slice(pb, 2 * pb), slice(2 * pb, 2 * pb + pv), 2 * pb + pv
-    nphi = iu + 1
+def parameter_index(n_base, n_vitals):
+    """Where beta, delta, the vital coefficients and log tau sit in the parameter vector."""
+    beta = slice(0, n_base)
+    delta = slice(n_base, 2 * n_base)
+    vitals = slice(2 * n_base, 2 * n_base + n_vitals)
+    log_tau = 2 * n_base + n_vitals
+    return beta, delta, vitals, log_tau
 
-    def theta_of(phi):
-        tau = np.exp(phi[iu])
-        return np.r_[phi[ib] + tau * phi[idl], phi[iv]], tau
+
+def joint_log_posterior(phi, index, Xo, eo, no, Xn, en, nn):
+    """Log posterior of the non-centred joint model, with its gradient and Hessian.
+
+    theta_base = beta + tau * delta, delta ~ N(0, I). The same model as theta_base ~ N(beta, tau^2 I),
+    but the density stays bounded as tau -> 0, so the mode exists. Priors: beta, delta and the vital
+    coefficients are N(0, I); tau is Half-Normal(1), written on u = log tau (the +u is that Jacobian).
+    """
+    beta_at, delta_at, vitals_at, log_tau_at = index
+    n_base, n_vitals = beta_at.stop, vitals_at.stop - vitals_at.start
+    beta, delta, vital_coef = phi[beta_at], phi[delta_at], phi[vitals_at]
+    tau = np.exp(phi[log_tau_at])
+    theta = np.r_[beta + tau * delta, vital_coef]
+
+    ll_old, grad_old, hess_old = binomial(Xo, eo, no, beta)
+    ll_new, grad_new, hess_new = binomial(Xn, en, nn, theta)
+    grad_base, grad_vitals = grad_new[:n_base], grad_new[n_base:]
+    hess_base, hess_cross = hess_new[:n_base, :n_base], hess_new[:n_base, n_base:]
+    hess_vitals = hess_new[n_base:, n_base:]
+    hess_base_delta = hess_base @ delta
+
+    value = (ll_old + ll_new
+             - 0.5 * (beta @ beta + delta @ delta + vital_coef @ vital_coef)
+             - 0.5 * tau ** 2 + phi[log_tau_at])
+    gradient = np.empty(log_tau_at + 1)
+    gradient[beta_at] = grad_old + grad_base - beta
+    gradient[delta_at] = tau * grad_base - delta
+    gradient[vitals_at] = grad_vitals - vital_coef
+    gradient[log_tau_at] = tau * delta @ grad_base - tau ** 2 + 1
+
+    hessian = np.zeros((log_tau_at + 1, log_tau_at + 1))
+    eye_base = np.eye(n_base)
+    hessian[beta_at, beta_at] = hess_old + hess_base - eye_base
+    hessian[beta_at, delta_at] = hessian[delta_at, beta_at] = tau * hess_base
+    hessian[beta_at, vitals_at] = hess_cross
+    hessian[vitals_at, beta_at] = hess_cross.T
+    hessian[beta_at, log_tau_at] = hessian[log_tau_at, beta_at] = tau * hess_base_delta
+    hessian[delta_at, delta_at] = tau ** 2 * hess_base - eye_base
+    hessian[delta_at, vitals_at] = tau * hess_cross
+    hessian[vitals_at, delta_at] = tau * hess_cross.T
+    hessian[delta_at, log_tau_at] = hessian[log_tau_at, delta_at] = tau * grad_base + tau ** 2 * hess_base_delta
+    hessian[vitals_at, vitals_at] = hess_vitals - np.eye(n_vitals)
+    hessian[vitals_at, log_tau_at] = hessian[log_tau_at, vitals_at] = tau * (hess_cross.T @ delta)
+    hessian[log_tau_at, log_tau_at] = tau * delta @ grad_base + tau ** 2 * delta @ hess_base_delta - 2 * tau ** 2
+    return value, gradient, hessian
+
+
+def theta_covariance(mode, cov, index):
+    """Gaussian approximation of theta = (beta + tau * delta, vitals) by the delta method at the mode."""
+    beta_at, delta_at, vitals_at, log_tau_at = index
+    n_base = beta_at.stop
+    n_vitals = vitals_at.stop - vitals_at.start
+    tau = np.exp(mode[log_tau_at])
+    theta = np.r_[mode[beta_at] + tau * mode[delta_at], mode[vitals_at]]
+    jacobian = np.zeros((n_base + n_vitals, log_tau_at + 1))
+    jacobian[:n_base, beta_at] = np.eye(n_base)
+    jacobian[:n_base, delta_at] = tau * np.eye(n_base)
+    jacobian[:n_base, log_tau_at] = tau * mode[delta_at]
+    jacobian[n_base:, vitals_at] = np.eye(n_vitals)
+    return theta, jacobian @ cov @ jacobian.T
+
+
+def fit_hier(Xo, eo, no, Xn, en, nn, n_base, n_vitals):
+    """The joint Laplace fit. Returns theta's mean and covariance (the model for new patients), the
+    mode of all parameters, their covariance, and where beta and log tau sit in that mode."""
+    index = parameter_index(n_base, n_vitals)
+    beta_at, _, _, log_tau_at = index
 
     def logpost(phi):
-        beta, delta, tv, u = phi[ib], phi[idl], phi[iv], phi[iu]
-        theta, tau = theta_of(phi)
-        llo, go, Ho = binomial(Xo, eo, no, beta)
-        lln, gn, Hn = binomial(Xn, en, nn, theta)
-        gb, gv = gn[:pb], gn[pb:]
-        Hbb, Hbv, Hvv = Hn[:pb, :pb], Hn[:pb, pb:], Hn[pb:, pb:]
-        Hbb_d = Hbb @ delta
-        # priors: beta, delta, theta_vitals ~ N(0, I); tau ~ Half-Normal(1) on u = log tau (Jacobian + u)
-        f = llo + lln - 0.5 * (beta @ beta + delta @ delta + tv @ tv) - 0.5 * tau ** 2 + u
-        g = np.empty(nphi)
-        g[ib] = go + gb - beta
-        g[idl] = tau * gb - delta
-        g[iv] = gv - tv
-        g[iu] = tau * delta @ gb - tau ** 2 + 1
-        H = np.zeros((nphi, nphi))
-        I_b = np.eye(pb)
-        H[ib, ib] = Ho + Hbb - I_b
-        H[ib, idl] = H[idl, ib] = tau * Hbb
-        H[ib, iv] = Hbv
-        H[iv, ib] = Hbv.T
-        H[ib, iu] = H[iu, ib] = tau * Hbb_d
-        H[idl, idl] = tau ** 2 * Hbb - I_b
-        H[idl, iv] = tau * Hbv
-        H[iv, idl] = tau * Hbv.T
-        H[idl, iu] = H[iu, idl] = tau * gb + tau ** 2 * Hbb_d
-        H[iv, iv] = Hvv - np.eye(pv)
-        H[iv, iu] = H[iu, iv] = tau * (Hbv.T @ delta)
-        H[iu, iu] = tau * delta @ gb + tau ** 2 * delta @ Hbb_d - 2 * tau ** 2
-        return f, g, H
+        return joint_log_posterior(phi, index, Xo, eo, no, Xn, en, nn)
 
     beta0, _ = logistic_laplace(Xo, eo, no, prior_mean=0.0, prior_sd=1.0)
-    phi0 = np.r_[beta0, np.zeros(pb), np.zeros(pv), np.log(0.5)]
-    mode, H = newton_map(logpost, phi0)
-    cov = laplace_cov(H)
-
-    # theta = (beta + tau delta, vitals): its Gaussian approximation by the delta method at the mode
-    theta, tau = theta_of(mode)
-    J = np.zeros((pt, nphi))
-    J[:pb, ib] = np.eye(pb)
-    J[:pb, idl] = tau * np.eye(pb)
-    J[:pb, iu] = tau * mode[idl]
-    J[pb:, iv] = np.eye(pv)
-    cov_theta = J @ cov @ J.T
-
-    return theta, cov_theta, mode, cov, ib, iu
+    phi0 = np.r_[beta0, np.zeros(n_base), np.zeros(n_vitals), np.log(0.5)]
+    mode, hessian = newton_map(logpost, phi0)
+    cov = laplace_cov(hessian)
+    theta, cov_theta = theta_covariance(mode, cov, index)
+    return theta, cov_theta, mode, cov, beta_at, log_tau_at
 
 
 def main():
@@ -146,14 +172,16 @@ def main():
 
     if "death" in outs:
         log("fitting 3.6 on died: start from the old data alone, then the joint fit")
-        theta, cov_theta, mode, cov, ib, iu = fit_hier(Xo, oc["e"].to_numpy(), no, Xn, nn * new["y"].to_numpy(), nn, pb, pv)
-        u_sd = np.sqrt(cov[iu, iu])
-        log(f"tau = {np.exp(mode[iu]):.3f}  (95% {np.exp(mode[iu] - 1.96 * u_sd):.3f} - {np.exp(mode[iu] + 1.96 * u_sd):.3f}); "
+        theta, cov_theta, mode, cov, beta_at, log_tau_at = fit_hier(
+            Xo, oc["e"].to_numpy(), no, Xn, nn * new["y"].to_numpy(), nn, pb, pv)
+        log_tau_sd = np.sqrt(cov[log_tau_at, log_tau_at])
+        log(f"tau = {np.exp(mode[log_tau_at]):.3f}  (95% {np.exp(mode[log_tau_at] - 1.96 * log_tau_sd):.3f} - "
+            f"{np.exp(mode[log_tau_at] + 1.96 * log_tau_sd):.3f}); "
             "small tau = the new data's base coefficients stay close to the old ones")
         coef_table(tnames, theta, cov_theta)
         save_posterior(outs["death"], "3.6", theta, cov_theta, tnames, spec, dict(info), split=split,
-                       extra={"beta_mean": mode[ib], "beta_names": np.array(bnames),
-                              "log_tau_mean": mode[iu], "log_tau_sd": u_sd})
+                       extra={"beta_mean": mode[beta_at], "beta_names": np.array(bnames),
+                              "log_tau_mean": mode[log_tau_at], "log_tau_sd": log_tau_sd})
 
     if "diag" in outs:
         codes = [str(c) for c in np.load(args.atlas_diag)["icd_codes"]]
@@ -165,8 +193,9 @@ def main():
 
         def fit(j):
             eo = np.bincount(cells, weights=w_old * Yo[ok, j], minlength=len(oc))
-            theta, cov_theta, mode, cov, ib, iu = fit_hier(Xo, eo, no, Xn, nn * Yn[:, j], nn, pb, pv)
-            return theta, cov_theta.astype(np.float32), {"log_tau_mean": mode[iu], "log_tau_sd": np.sqrt(cov[iu, iu])}
+            theta, cov_theta, mode, cov, _, log_tau_at = fit_hier(Xo, eo, no, Xn, nn * Yn[:, j], nn, pb, pv)
+            return theta, cov_theta.astype(np.float32), {
+                "log_tau_mean": mode[log_tau_at], "log_tau_sd": np.sqrt(cov[log_tau_at, log_tau_at])}
 
         means, covs, extra = fit_each_target(codes, fit)
         save_diag_posterior(outs["diag"], "3.6", codes, means, covs.astype(np.float32), tnames, spec, dict(info),
