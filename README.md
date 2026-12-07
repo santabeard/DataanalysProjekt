@@ -43,6 +43,17 @@ Project code is grouped under `src/`:
 
 | Folder | What |
 |---|---|
+| `shared/` | code used by more than one script: `paths`, `report`, `data`, `stats`, `models` (see `src/shared/README.md`) |
+| `core/data_pipeline/` | SWED and UU subset and build, train/test split |
+| `core/training/` | Atlas-update models 3.1, 3.2, 3.6 |
+| `core/missingness_detection/` | missing-data Gibbs sampler (MNAR selection model) |
+| `evaluation/` | scoring (`scoring/`), the Atlas dry run (`atlas/`), hospital/missingness comparison (`simulation/`) |
+| `resources/ed_atlas/`, `resources/bayesianUpdating/` | ED Atlas posteriors and the atlas-updating demo; not produced by this project |
+| `tools/check_env.py` | environment check for the pipeline |
+
+Only commands supported by files currently in the repository are listed below. Commands for
+missing modules (`evaluation/orchestrator.py`, `03b_export_missingness.py`,
+`03c_export_joint_stats.py`, `report.tex`) are intentionally omitted.
 | `core/data_pipeline/` | Current SWED and UU data pipeline, shared constants, and synthetic raw/CSV generators |
 | `core/data_pipeline/SWED/` | SWED subset, build, checks, synthetic summary, and Slurm wrappers |
 | `core/data_pipeline/UU/` | UU subset, build, and Slurm wrappers |
@@ -104,6 +115,11 @@ The patient count and label must match: `--n 5000` produces label `5K`. On Bianc
 pipeline folders:
 
 ```bash
+python3 src/evaluation/simulation/simulate_hospital.py --out Data/evaluation/data_h
+python3 src/evaluation/simulation/run_hospital_comparison.py \
+  --data-dir Data/evaluation/data_h \
+  --out Results/evaluation/results_h \
+  --quick
 cd src/core/data_pipeline/SWED
 sbatch batch/SWED_subset.sbatch --n 100000
 sbatch batch/SWED_build_train_clean.sbatch 100K
@@ -125,6 +141,18 @@ visit. It calls `synthetic/generate_raw.py` for the 10 raw tables, then links th
 to visits directly; it does not need `02_build.py` or the reference maps.
 
 ```bash
+export SWED_DATA="$PWD/Data/synth/synth_subset_50k"
+export SWED_WORK="$PWD/src/core/data_pipeline"
+export SWED_OUT="$PWD/Results/data_pipeline"
+export SWED_REF="/path/to/data_info"
+
+python3 src/tools/check_env.py
+python3 src/core/data_pipeline/02_build.py
+python3 src/core/data_pipeline/03_export_stats.py \
+  --built "$SWED_OUT/built_synth_subset_50k"
+python3 src/core/data_pipeline/04_synthesize.py \
+  --stats "$SWED_OUT/export_stats_built_synth_subset_50k" \
+  --validate
 python3 src/core/data_pipeline/synthetic/generate_data.py -n 5000 -s 42
 ```
 

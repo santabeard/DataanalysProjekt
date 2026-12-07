@@ -24,15 +24,20 @@ import argparse
 import json
 import time
 import warnings
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.special import expit
 
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from shared.paths import ROOT as REPO_ROOT  # noqa: E402
+from shared.report import GRID, INK, INK2, MUTED, SURF, style_axes  # noqa: E402
+from shared.stats import fit_logistic  # noqa: E402
 from core.missingness_detection import bayes_missing as bm
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 
 warnings.filterwarnings("ignore")
 
@@ -44,18 +49,6 @@ SENS_GRID = [0.0, 0.25, 0.5, 0.75, 1.0]      # |g_x| per SD, probit scale
 
 
 # ------------------------------------------------------------------ frequentist helpers
-def logit_fit(D, y, iters=100):
-    b = np.zeros(D.shape[1])
-    for _ in range(iters):
-        pr = expit(D @ b)
-        H = (D * (pr * (1 - pr))[:, None]).T @ D + 1e-8 * np.eye(D.shape[1])
-        step = np.linalg.solve(H, D.T @ (y - pr))
-        b += step
-        if np.abs(step).max() < 1e-8:
-            break
-    return b, np.linalg.inv(H)
-
-
 def freq_table(b, cov, to_true):
     est, se = b[1:] * to_true, np.sqrt(np.diag(cov))[1:] * to_true
     return pd.DataFrame({"est": est, "lo": est - 1.96 * se, "hi": est + 1.96 * se})
@@ -74,7 +67,7 @@ def mice_fit(Z, X, y, to_true, m=20):
     for k in range(m):
         imp = IterativeImputer(estimator=BayesianRidge(), sample_posterior=True, max_iter=10, random_state=k)
         Ai = imp.fit_transform(A)
-        b, cov = logit_fit(design(Ai[:, :Z.shape[1]], Ai[:, Z.shape[1]:-1]), y)
+        b, cov, _ = fit_logistic(design(Ai[:, :Z.shape[1]], Ai[:, Z.shape[1]:-1]), y)
         bs.append(b)
         vs.append(np.diag(cov))
     bs, vs = np.array(bs), np.array(vs)
@@ -100,19 +93,8 @@ def metrics(tab, truth, mnar_idx):
 
 
 # ------------------------------------------------------------------ plotting
-INK, INK2, MUTED, GRID, SURF = "#0b0b0b", "#52514e", "#8a8984", "#e6e5e1", "#fcfcfb"
 C_BLUE, C_ORANGE, C_AQUA, C_YELLOW = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
-
-
-def _style(ax, title):
-    ax.set_facecolor(SURF)
-    ax.set_title(title, loc="left", fontsize=11, color=INK, fontweight="bold")
-    ax.tick_params(colors=INK2, labelsize=9, length=0)
-    for sp in ("top", "right", "left"):
-        ax.spines[sp].set_visible(False)
-    ax.spines["bottom"].set_color(GRID)
-    ax.grid(axis="x", color=GRID, lw=0.8)
-    ax.set_axisbelow(True)
+_style = partial(style_axes, labelsize=9, grid_lw=0.8)  # the shared style, as these figures had it
 
 
 def make_recovery_figure(coef, imp, gam, labels, vit, path):
@@ -224,13 +206,13 @@ def main():
 
     print("== baselines", flush=True)
     dfull = bm.prepare(full, base, vit, "outcome", LOG_VARS)
-    b, cov = logit_fit(design(dfull["Z"], dfull["X"]), dfull["y"])
+    b, cov, _ = fit_logistic(design(dfull["Z"], dfull["X"]), dfull["y"])
     coef["Oracle (complete data)"] = freq_table(b, cov, np.concatenate([np.ones(q), dfull["x_scale"] / spread]))
     cc = ~np.isnan(X).any(1)
-    b, cov = logit_fit(design(Z[cc], X[cc]), y[cc])
+    b, cov, _ = fit_logistic(design(Z[cc], X[cc]), y[cc])
     coef["Complete-case"] = freq_table(b, cov, to_true)
     print(f"   complete cases: {cc.sum()} of {len(cc)}", flush=True)
-    b, cov = logit_fit(design(Z, np.nan_to_num(X)), y)
+    b, cov, _ = fit_logistic(design(Z, np.nan_to_num(X)), y)
     coef["Mean imputation"] = freq_table(b, cov, to_true)
     coef["MICE"] = mice_fit(Z, X, y, to_true)
 

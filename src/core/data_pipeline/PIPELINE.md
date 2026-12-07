@@ -24,12 +24,9 @@ This pipeline turns raw hospital and register data into one clean, model-ready t
 | Presenting complaint | The reason for the visit, as registered on arrival ("Bröstsmärta" = chest pain). A symptom, not a diagnosis |
 | Triage | Quick sorting of ED patients by urgency on arrival |
 | RETTS | The Swedish triage system. Gives a priority colour (red, orange, yellow, green, blue) |
-| Vital signs | Basic bedside measurements: blood pressure, pulse, temperature, oxygen saturation, breathing rate, consciousness |
+| Vital signs | Basic bedside measurements: blood pressure, pulse, temperature, oxygen saturation, breathing rate |
 | SpO2 | Oxygen saturation of the blood, in %. Swedish: *saturation*, *indirekt oximetri* |
 | Systolic / diastolic BP | The upper / lower blood pressure value, in mmHg |
-| Level of consciousness | How awake and responsive the patient is. Scored on a scale, not measured by a device |
-| AVPU | Consciousness scale: **A**lert / responds to **V**oice / responds to **P**ain / **U**nresponsive |
-| RLS-85 | Swedish consciousness scale, 1 (alert) to 8 (unresponsive) |
 | NEWS / NEWS2 | National Early Warning Score: one number summarising several vital signs. Higher means sicker |
 | Diagnosis | What the doctor concludes the patient has (e.g. heart attack) |
 | Main diagnosis | The single most important diagnosis of a care contact. SWED: `Hdia`, UU: `MainDiagnosis` |
@@ -79,12 +76,15 @@ root/
 │   ├── interim/             everything produced that is not model-ready (subsets, samples, caches)
 │   └── train/               model-ready tables only (*_train_clean.parquet)
 ├── docs/data_info/          reference files (SNOMED mappings)
-└── src/core/data_pipeline/  common.py + PIPELINE.md, with the scripts under
+├── src/shared/              code used by more than one script (see src/shared/README.md)
+│   ├── paths.py             every folder above, once
+│   └── data.py              vitals, 30-day window, subset/train_clean helpers and the build steps SWED and UU share
+└── src/core/data_pipeline/  common.py (raw table names, UU measurement map) + PIPELINE.md, with the scripts under
     ├── SWED/                the SWED pipeline (+ SWED/batch/ Slurm jobs)
     └── UU/                  the UU pipeline (+ UU/batch/ Slurm jobs)
 ```
 
-- `common.py` must sit directly in `root/src/core/data_pipeline/`: it finds `root` by going three folders up. The SWED/ and UU/ scripts add this folder (and `SWED/`) to `sys.path` at import time, so they run correctly from any working directory.
+- Every folder comes from `src/shared/paths.py`, and every step both sources use (`first_vitals`, `complaint_rows`, `codes_within_30d`, …) comes from `src/shared/data.py`. No script imports another script. Each script finds `src/` with the same three lines at its top, so it runs correctly from any working directory.
 - Every path can be overridden with an environment variable (section 13).
 
 ---
@@ -139,7 +139,9 @@ train/<label>_train_clean.parquet               train/<label>_uu_train_clean.par
 
 | Script | Reads | Writes | What it does |
 |---|---|---|---|
-| `common.py` | – | – | Shared paths, the SNOMED vital list, the UU measurement map, safety guard (lives in the pipeline root, imported by both) |
+| `common.py` | – | – | Pipeline-only settings: raw table names, the SWED SpO2-on-oxygen terms, the UU measurement map |
+| `src/shared/data.py` | – | – | Used by both sources: the SNOMED vital list, the build steps, the safety guard, labels and patient sampling |
+| `train_test_split.py` | `train/*train_clean.parquet` | `train/<seed>_train_test_split/` | Splits both train_clean tables into train/test files by patient |
 | `SWED/SWED_subset.py` | `raw/swed_data/` | `interim/<label>_SUB_*`, `<label>_sample_lopnr.csv` | Samples N SWED patients, copies all their rows from every table, adds `vitals_snomed` |
 | `SWED/SWED_build_train_clean.py` | SWED subsets | `train/<label>_train_clean.parquet` | Joins vitals, diagnosis, death; builds complaint rows and target classes |
 | `UU/UU_subset.py` | `raw/uu_data/` | `interim/<label>_UU_SUB_*`, `<label>_uu_sample_personid.csv` | Samples N UU patients; maps complaints and vitals to SNOMED |
@@ -172,7 +174,7 @@ train/<label>_train_clean.parquet               train/<label>_uu_train_clean.par
 | Decision | Choice | Why |
 |---|---|---|
 | Identify vitals by | SNOMED ID, written into a `vitals_snomed` column at subset time | Different hospitals spell the same vital differently; the code is the common key |
-| Which vitals | 7 (table in section 7) | The ED Atlas extension uses these bedside measurements |
+| Which vitals | 6, with SpO2 split by oxygen into 2 columns (table in section 7) | The ED Atlas extension uses these bedside measurements; consciousness dropped (section 15) |
 | Time window | From **60 min before arrival** to **arrival + visit length** | Captures triage measurements, including those taken just before registration |
 | Several readings in the window | Keep the **first** by time | Closest to what is known at triage |
 | Hospital match | Not used as a filter | Kept simple; a reading belongs to the patient, not the hospital |
@@ -191,6 +193,7 @@ train/<label>_train_clean.parquet               train/<label>_uu_train_clean.par
 | Code detail | As SWED stores it (section 8); UU codes are mapped to SWED's level | One model can train on both sources |
 | R and Z codes (symptoms, follow-ups) | **Kept** | The ED Atlas drops them; kept here so the choice can be made later |
 | Target classes | `diag_class` (section 8) | Few enough classes to model; rare codes grouped by chapter |
+| All diagnoses of a visit | `diag_codes_30d`: list of every distinct code dated day 0–30, any position (SWED `Hdia` + `DIAGNOS1`–`30`; UU `MainDiagnosis` only, as UU has no secondary codes) | **The ED-Atlas approach**: a diagnosis belongs to a visit by the time window alone. The register has no link from a diagnosis to a visit |
 
 ### Death (the mortality target)
 
@@ -237,14 +240,15 @@ train/<label>_train_clean.parquet               train/<label>_uu_train_clean.par
 | `vital_diastolic_bp` | 271650006 | Lower blood pressure | `Blodtryck diastoliskt`, `Blodtryck diastoliskt - nedre` | `Blodtryck` → Result2 | mmHg |
 | `vital_pulse` | 65653002 | Heart beats per minute | `Puls`, `Pulsfrekvens` | `Puls` → Result1 | /min |
 | `vital_temperature` | 56342008 | Body temperature | `Temperatur`, `Kroppstemperatur`, `Kroppstemp`, `Kroppstemp (PNA)` | `Temperatur` → Result1 | °C |
-| `vital_spo2` | 284032008 | Oxygen saturation | `Saturation`, `Saturation med syrgas` | `Indirekt oximetri` → Result1 | % |
+| `vital_spo2` | 284032008 | Oxygen saturation, no extra oxygen recorded | `Saturation` | `Indirekt oximetri` → Result1, when Result2 (O2 flow) is 0 or empty | % |
+| `vital_spo2_on_oxygen` | 284032008 | Oxygen saturation on extra oxygen | `Saturation med syrgas` | `Indirekt oximetri` → Result1, when Result2 (O2 flow) > 0 | % |
 | `vital_resp_rate` | 86290005 | Breaths per minute | `Andningsfrekvens`, `Andningsfrekvens (PNA)` | `Andning` → Result1 | /min |
-| `vital_consciousness` | 6942003 | Level of consciousness | `Medvetandegrad enl Retts`, `Medvetandegrad, NEWS` | `AVPU` → Result1 | scale |
 
-- **Where the mapping lives:** SWED: `swed_lab_meas_to_snomed.csv` + `VITAL_SNOMED` in `common.py`. UU: `UU_MEASUREMENT_SNOMED` in `common.py`.
+- **Where the mapping lives:** SWED: `swed_lab_meas_to_snomed.csv` + `VITAL_SNOMED` in `src/shared/data.py`. UU: `UU_MEASUREMENT_SNOMED` in `common.py`.
 - **`(PNA)`** = point-of-care measurement (taken next to the patient).
 - **UU `Blodtryck`** is one row with two values, so each row becomes two readings.
-- **UU names not used:** `NEWS`, `NEWS2` (summary scores), `Metvetenhet` (coding unknown). UU `Indirekt oximetri` Result2 (oxygen flow, l/min) is not used.
+- **UU names not used:** `NEWS`, `NEWS2` (summary scores), `AVPU`, `Metvetenhet` (consciousness, dropped).
+- **UU `Indirekt oximetri` Result2** is the oxygen flow in l/min (checked: 0 on about 75% of readings, typical settings 0.5–10). `UU_subset.py` keeps it as `o2_flow`; the build uses it only to split SpO2.
 
 ### Lab test name prefixes (for the lab tables)
 
@@ -339,19 +343,21 @@ One row per (visit, complaint). Most visits have one row; two-complaint visits h
 | `ed_visit_id` | int | Row number of the visit in the subset; unique per visit | ✓ | ✓ |
 | `lopnr_swed` | float | SWED patient ID | ✓ | – |
 | `PersonId`, `ContactId` | int | UU patient ID and UU visit ID | – | ✓ |
+| `ed_hospital` | text | ED hospital of the visit. SWED: 12 values, e.g. `karolinska`; UU: from `NameEDHospital`, values not mapped to SWED's | ✓ | ✓ |
 | `ed_age` | int | Age at the visit, years | ✓ | ✓ (from 16) |
 | `is_male` | bool | Sex | ✓ | ✓ |
 | `complaint_sctid` | text | SNOMED code of this row's complaint, or `none` | ✓ | ✓ |
 | `complaint_role` | text | `primary` / `secondary` | ✓ | ✓ |
 | `complaint_weight` | float | 1.0 or 0.5 (sums to 1 per visit) | ✓ | ✓ |
 | `complaint_bucket_*` | bool | One-hot complaint columns | ✓ | ✓ |
-| `vital_*` (7 columns) | float | First reading in the window, raw units; empty if none | ✓ | ✓ |
+| `vital_*` (7 columns) | float | First reading in the window, raw units; empty if none. SpO2 is two columns: `vital_spo2`, `vital_spo2_on_oxygen` | ✓ | ✓ |
 | `died_30d` | bool | Died within 30 days | ✓ | ✓ |
 | `death_days_to_death` | float | Days from arrival to death, if within 30 | ✓ | ✓ |
 | `death_date_inexact` | bool | Death date only partly known | ✓ | – |
 | `diag_hdia_first` | text | First specialist-care main diagnosis within 30 days | ✓ | ✓ (mapped to SWED level) |
 | `diag_hdia_any` | bool | Whether there was such a diagnosis | ✓ | ✓ |
 | `diag_class` | text | Target class: `NODIAG`, a code, or `other_<chapter>` | ✓ | ✓ |
+| `diag_codes_30d` | list of text | Every distinct specialist-care diagnosis code dated day 0–30, sorted; empty list if none (ED-Atlas window) | ✓ (main + secondary) | ✓ (main only, mapped to SWED level) |
 
 ---
 
@@ -385,7 +391,7 @@ Submit each job from its own pipeline folder — SWED jobs from `.../data_pipeli
 
 - `SWED_subset.sbatch` passes everything after the file name to `SWED_subset.py`.
 - The build job takes the **label** (`100K`), the UU job takes the **patient count** (`100000`).
-- Scripts can also be run directly from their folder: `cd SWED && python3 SWED_subset.py --n 1000`, `python3 SWED_build_train_clean.py --label 1K`. Each script puts the pipeline root (and `SWED/`) on `sys.path`, so `import common` and the shared SWED functions resolve.
+- Scripts can also be run directly from their folder: `cd SWED && python3 SWED_subset.py --n 1000`, `python3 SWED_build_train_clean.py --label 1K`. Each script puts `src/` on `sys.path`, so `shared.*` and `core.data_pipeline.common` resolve.
 
 ### Main options
 
@@ -432,13 +438,16 @@ Submit each job from its own pipeline folder — SWED jobs from `.../data_pipeli
 
 | Topic | Issue |
 |---|---|
-| Consciousness | SWED (RETTS / NEWS scale) and UU (AVPU as a number, coding unknown) share one column and code, but may use different scales |
-| SpO2 | Readings with and without extra oxygen share one code; a low value on oxygen means something different |
+| Consciousness | **Decided: dropped.** SWED records it on RETTS and NEWS scales, UU as AVPU, with no standard scale shared by both, so no `vital_consciousness` column |
+| SpO2 | **Decided: split by oxygen** into `vital_spo2` and `vital_spo2_on_oxygen`, since a low value on oxygen means a sicker patient. SWED: term `Saturation med syrgas`. UU: O2 flow > 0 l/min |
+| SpO2 without oxygen info | `vital_spo2` means "no oxygen *recorded*", not "on room air": unmarked SWED readings and UU readings with no flow (about 12%) go there |
 | UU complaints without a SNOMED code | End up as `none`, the same as no complaint |
 | Diagnosis detail | `diag_class` mixes broad blocks (`R10-R19`) and specific codes (`I489`) |
 | SWED code coarsening | Inferred from the data, not documented |
 | R / Z codes | Kept here, excluded by the ED Atlas |
-| ED Atlas comparison | Mapping `diag_hdia_first` onto the Atlas's 930 outcome codes is not built yet |
+| ED Atlas comparison | Mapping `diag_codes_30d` onto the Atlas's 930 outcome codes (3-character, block, chapter; R/Z dropped) is not built yet |
+| Diagnosis-to-visit link | By time window only (ED-Atlas approach): a diagnosis on day 20 may be unrelated to the visit, and a revisit within 30 days shares diagnoses with the earlier visit |
+| `diag_codes_30d` SWED vs UU | SWED lists main + secondary codes, UU main only, so SWED lists are longer |
 | UU vitals before 2017-11 | Missing (the measurement table starts then) |
 | Age | UU starts at 16, the ED Atlas at 18 |
 | Same-time readings | When two readings share the earliest time, which one is kept is arbitrary |

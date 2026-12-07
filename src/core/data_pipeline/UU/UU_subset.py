@@ -7,7 +7,8 @@ Samples N patients (PersonId) from copy_edvisit and writes to data/interim:
   <label>_UU_SUB_edvisit.parquet        their ED visits: PersonId, ContactId, visit time and
                                         duration, age, sex, complaint, date of death, plus
                                         complaint_snomed (see below)
-  <label>_UU_SUB_measurements.parquet   their vitals, one reading per row, with vitals_snomed
+  <label>_UU_SUB_measurements.parquet   their vitals, one reading per row, with vitals_snomed and
+                                        o2_flow (l/min, Indirekt oximetri rows only)
   <label>_UU_SUB_healthcarevisits.parquet  their care contacts (all types): PersonId,
                                         HospitalEpisodeId, AdmissionDate, MainDiagnosis, Type.
                                         The build keeps OV/SV and maps the codes to SWED's level.
@@ -18,7 +19,7 @@ docs/data_info/complaints_combined.csv (exact text match) into SWED's format,
 complaint handling works unchanged. Complaints with no SNOMED code stay null and are
 counted in the log.
 
-vitals_snomed: only the names in UU_MEASUREMENT_SNOMED (common.py) are kept, each
+vitals_snomed: only the names in UU_MEASUREMENT_SNOMED (core/data_pipeline/common.py) are kept, each
 turned into one reading per (result column, SNOMED ID) pair. Blodtryck gives two
 readings (systolic, diastolic). Same SNOMED IDs as SWED.
 
@@ -38,27 +39,23 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-# --- make shared pipeline modules importable from any working directory ---
+# --- find src/ so shared.* and core.* can be imported (folders: shared/paths.py) ---
 import sys as _sys
 from pathlib import Path as _Path
-_PR = _Path(__file__).resolve().parents[1]  # src/core/data_pipeline/
-for _d in (_PR, _PR / "SWED"):
-    if str(_d) not in _sys.path:
-        _sys.path.insert(0, str(_d))
-# --------------------------------------------------------------------------
-
-from common import INTERIM, REF, UU_MEASUREMENT_SNOMED, guard_output, log, uu_raw_table
-from SWED_subset import size_label
+_sys.path.insert(0, str(next(p for p in _Path(__file__).resolve().parents if (p / "shared" / "paths.py").is_file())))
+from core.data_pipeline.common import UU_MEASUREMENT_SNOMED, UU_O2_FLOW, uu_raw_table  # noqa: E402
+from shared.data import atomic_write, guard_output, sample_patients, size_label  # noqa: E402
+from shared.paths import INTERIM, REF  # noqa: E402
+from shared.report import log  # noqa: E402
 
 EDVISIT_COLUMNS = ["PersonId", "ContactId", "ED_VisitDateTime", "ED_VisitDuration", "AgeAtED_Visit",
-                   "Sex", "ED_PresentedComplaint", "DateOfDeath"]
+                   "Sex", "ED_PresentedComplaint", "DateOfDeath", "NameEDHospital"]
 
 
-def sample_patients(n, seed):
+def sample_uu_patients(n, seed):
+    """n patients of copy_edvisit."""
     ids = pc.unique(pq.read_table(uu_raw_table("edvisit"), columns=["PersonId"])["PersonId"].drop_null()).to_numpy()
-    if n > len(ids):
-        sys.exit(f"asked for {n} patients but only {len(ids)} exist")
-    return np.sort(np.random.default_rng(seed).choice(ids, size=n, replace=False))
+    return sample_patients(ids, n, seed)
 
 
 def complaint_map():
@@ -102,15 +99,14 @@ def subset_edvisit(ids, dst):
         if n >= 10:  # complaint category names, not patient data
             log(f"  unmapped complaint {text!r}: {n:,} visits")
 
-    tmp = dst.with_suffix(".tmp")
-    visits.to_parquet(tmp, index=False)
-    tmp.rename(dst)
+    with atomic_write(dst) as tmp:
+        visits.to_parquet(tmp, index=False)
     log(f"wrote {dst.name}")
 
 
 def subset_measurements(ids, dst):
     pf = pq.ParquetFile(uu_raw_table("measurements"), buffer_size=64 * 1024 * 1024)
-    result_cols = sorted({col for pairs in UU_MEASUREMENT_SNOMED.values() for col, _ in pairs})
+    result_cols = sorted({col for pairs in UU_MEASUREMENT_SNOMED.values() for col, _ in pairs} | {UU_O2_FLOW[1]})
     read_cols = ["PersonId", "NameOfMeasurement", "DateTimeOfMeasurement"] + result_cols
     schema = pa.schema([
         ("PersonId", pf.schema_arrow.field("PersonId").type),
@@ -119,11 +115,11 @@ def subset_measurements(ids, dst):
         ("source_column", pa.string()),
         ("value_num", pa.float64()),
         ("vitals_snomed", pa.string()),
+        ("o2_flow", pa.float64()),  # oxygen flow in l/min on SpO2 readings; null on the rest
     ])
 
-    tmp = dst.with_suffix(".tmp")
     counts = {}
-    with pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
+    with atomic_write(dst) as tmp, pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
         for batch in pf.iter_batches(batch_size=2_000_000, columns=read_cols):
             batch = batch.filter(pc.is_in(batch.column("PersonId"), value_set=ids))
             names = pc.cast(batch.column("NameOfMeasurement"), pa.string())
@@ -132,6 +128,8 @@ def subset_measurements(ids, dst):
                 n = sub.num_rows
                 if not n:
                     continue
+                flow = (pc.cast(sub.column(UU_O2_FLOW[1]), pa.float64()) if name == UU_O2_FLOW[0]
+                        else pa.nulls(n, pa.float64()))
                 for col, sctid in pairs:  # one reading per (result column, SNOMED ID)
                     writer.write_batch(pa.RecordBatch.from_arrays([
                         sub.column("PersonId"),
@@ -140,9 +138,9 @@ def subset_measurements(ids, dst):
                         pa.array([col] * n, pa.string()),
                         pc.cast(sub.column(col), pa.float64()),
                         pa.array([sctid] * n, pa.string()),
+                        flow,
                     ], schema=schema))
                     counts[(name, col)] = counts.get((name, col), 0) + n
-    tmp.rename(dst)
     for (name, col), n in counts.items():
         log(f"  {name} / {col}: {n:,} readings")
     log(f"wrote {dst.name} ({sum(counts.values()):,} readings)")
@@ -158,15 +156,13 @@ def subset_healthcarevisits(ids, dst):
              else src.field(c).type for c in columns]
     schema = pa.schema(list(zip(columns, types)))
 
-    tmp = dst.with_suffix(".tmp")
     kept = 0
-    with pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
+    with atomic_write(dst) as tmp, pq.ParquetWriter(tmp, schema, compression="zstd") as writer:
         for batch in pf.iter_batches(batch_size=2_000_000, columns=columns):
             batch = batch.filter(pc.is_in(batch.column("PersonId"), value_set=ids))
             arrays = [pc.cast(batch.column(c), t) for c, t in zip(columns, types)]
             writer.write_batch(pa.RecordBatch.from_arrays(arrays, schema=schema))
             kept += batch.num_rows
-    tmp.rename(dst)
     log(f"wrote {dst.name} ({kept:,} of {pf.metadata.num_rows:,} care contacts)")
 
 
@@ -186,7 +182,7 @@ def main():
         picked = pd.read_csv(ids_csv)["PersonId"].to_numpy(dtype=np.int64)
         log(f"reusing {len(picked):,} patients from {ids_csv}")
     else:
-        picked = sample_patients(args.n, args.seed)
+        picked = sample_uu_patients(args.n, args.seed)
         pd.DataFrame({"PersonId": picked}).to_csv(ids_csv, index=False)
         log(f"sampled {len(picked):,} patients (seed {args.seed}) -> {ids_csv.name}")
     ids = pa.array(picked, type=pa.int64())
