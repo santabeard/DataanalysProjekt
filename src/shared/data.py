@@ -35,6 +35,9 @@ VITAL_SNOMED = {
     "65653002": "pulse",
     "86290005": "resp_rate",
 }
+# spo2 284032008 has two types of measurments spo2 and spo2 on oxygen gas, they are mapped the the
+# same code since that is how they are mapped in the SNOMED mapping. 
+
 # Consciousness (SNOMED 6942003) is not used: SWED records it on RETTS and NEWS scales, UU as AVPU,
 # with no shared scale (decision in PIPELINE.md section 15).
 
