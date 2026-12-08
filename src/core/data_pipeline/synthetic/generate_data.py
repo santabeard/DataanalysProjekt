@@ -44,6 +44,7 @@ from shared.data import size_label  # noqa: E402
 from shared.paths import SIM_DATA  # noqa: E402
 
 HERE = Path(__file__).resolve().parent              # this script's own helpers sit next to it
+RAW_GENERATOR = HERE / "generate_raw.py"
 BUILD_SCRIPT = HERE.parent / "02_build.py"
 DEFAULT_OUT = SIM_DATA / "synth"
 DEFAULT_REF = SIM_DATA / "data_info"
