@@ -36,3 +36,5 @@ ATLAS = _env("ATLAS", SRC / "resources" / "ed_atlas" / "data" / "atlas_mortality
 ATLAS_DIAG = _env("ATLAS_DIAG", SRC / "resources" / "ed_atlas" / "data" / "atlas_diagnosis_posterior.npz")
 SIM_DATA = _env("SIM_DATA", ROOT / "Data")                        # simulation studies' made-up data
 RESULTS = _env("RESULTS", ROOT / "Results")                       # simulation studies' figures and tables
+
+#Bianca shared path /proj/nobackup/sens2020598/bayesian_addon
