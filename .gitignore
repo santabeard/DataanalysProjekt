@@ -48,3 +48,6 @@ node_modules/
 
 # --- large artefacts shipped out-of-band (exceed GitHub 100MB limit) -----
 src/resources/ed_atlas.zip
+.claude/worktrees/
+sftp/
+lessons/
