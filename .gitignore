@@ -59,3 +59,6 @@ sftp/
 
 # --- personal teaching workspace (/teach), never committed --------------
 lessons/
+
+# --- Claude Code worktrees (nested git repos, never commit) --------------
+.claude/worktrees/

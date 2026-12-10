@@ -1,0 +1,310 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="3026" viewBox="0 0 2560 3026">
+<rect width="2560" height="3026" fill="#EAECF5"/>
+<text x="56" y="112" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="66" fill="#2E3356" font-weight="700" text-anchor="start" letter-spacing="1">ONE ROW</text>
+<text x="56" y="158" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="24" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">How a single row of the tidy data is made · clinical view</text>
+<rect x="56" y="196" width="580" height="46" rx="23" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<text x="78" y="226" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="500" text-anchor="start" letter-spacing="0">one row = one ED arrival × one presenting complaint</text>
+<rect x="652" y="196" width="695" height="46" rx="23" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<text x="674" y="226" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="500" text-anchor="start" letter-spacing="0">everything is known at, or within 30 days of, one arrival time</text>
+<rect x="1362" y="196" width="600" height="46" rx="23" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<text x="1384" y="226" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="500" text-anchor="start" letter-spacing="0">the weights keep each visit worth exactly one patient</text>
+<text x="56" y="300" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">THE CLINICAL FACT</text>
+<text x="548" y="300" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">THE RULE</text>
+<text x="1040" y="300" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">WHAT THE ROW GETS</text>
+<text x="1554" y="300" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">WHY IT IS DONE THAT WAY</text>
+<rect x="56" y="332" width="430" height="310" rx="20" fill="#2E3356"/>
+<text x="82" y="374" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#A9B0D8" font-weight="600" text-anchor="start" letter-spacing="1.8">BLOCK 1 · WHAT COUNTS AS A VISIT</text>
+<text x="82" y="414" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="30" fill="#FFFFFF" font-weight="700" text-anchor="start" letter-spacing="0">One registration, one visit</text>
+<text x="82" y="458" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">A visit is one row of the hospital's</text>
+<text x="82" y="486" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">own visit table: one registration.</text>
+<text x="82" y="515" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">It is not rebuilt from timestamps,</text>
+<text x="82" y="543" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">and nothing merges a re-registration</text>
+<text x="82" y="572" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">or a transfer back into a single</text>
+<text x="82" y="600" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">episode.</text>
+<path d="M 518 474 L 540 487 L 518 500 Z" fill="#4A5080"/>
+<text x="548" y="362" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">Take the source's rows as they stand.</text>
+<text x="548" y="392" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">The visit ends at its arrival plus its</text>
+<text x="548" y="422" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">recorded length, and that end closes</text>
+<text x="548" y="451" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">the vitals window.</text>
+<text x="548" y="493" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">One patient may have many visits, and two</text>
+<text x="548" y="520" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">of them may be days, hours or minutes</text>
+<text x="548" y="547" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">apart. None of them is merged, reordered or</text>
+<text x="548" y="574" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">de-overlapped.</text>
+<path d="M 986 417 L 1008 430 L 986 443 Z" fill="#4A5080"/>
+<rect x="1040" y="332" width="452" height="197" rx="20" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<rect x="1062" y="354" width="166" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="381" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">ed_visit_id</text>
+<text x="1062" y="426" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">A row number inside one subset, not a</text>
+<text x="1062" y="452" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">hospital identifier — UU's own visit id is</text>
+<text x="1062" y="477" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">not unique. Two subsets number the same</text>
+<text x="1062" y="503" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">visit differently.</text>
+<path d="M 1504 417 L 1526 430 L 1504 443 Z" fill="#4A5080"/>
+<text x="1554" y="362" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">The clinical unit is the</text>
+<text x="1554" y="390" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">arrival the staff registered.</text>
+<text x="1554" y="419" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">Deciding that two registrations</text>
+<text x="1554" y="447" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">are “really” one episode would</text>
+<text x="1554" y="476" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">be a clinical judgement that</text>
+<text x="1554" y="504" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">the data cannot support.</text>
+<rect x="1554" y="540" width="330" height="237" rx="14" fill="#FDF3E3" stroke="#C98A28" stroke-width="1.5"/>
+<text x="1574" y="578" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">Visits of one patient are</text>
+<text x="1574" y="605" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">treated as independent. Their</text>
+<text x="1574" y="632" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">windows are never</text>
+<text x="1574" y="659" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">de-overlapped, and a</text>
+<text x="1574" y="686" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">measurement lying inside two</text>
+<text x="1574" y="713" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">visits' windows is attached</text>
+<text x="1574" y="740" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">to both of them.</text>
+<rect x="56" y="845" width="430" height="310" rx="20" fill="#2E3356"/>
+<text x="82" y="887" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#A9B0D8" font-weight="600" text-anchor="start" letter-spacing="1.8">BLOCK 2 · ON ARRIVAL</text>
+<text x="82" y="927" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="30" fill="#FFFFFF" font-weight="700" text-anchor="start" letter-spacing="0">Who arrived, and why</text>
+<text x="82" y="971" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">One patient, one arrival time, at</text>
+<text x="82" y="999" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">one emergency department. Staff</text>
+<text x="82" y="1028" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">record age, sex and the presenting</text>
+<text x="82" y="1056" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">complaint — the reason the patient</text>
+<text x="82" y="1084" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">came, in the patient's own words. A</text>
+<text x="82" y="1113" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">symptom, not a diagnosis.</text>
+<path d="M 518 987 L 540 1000 L 518 1013 Z" fill="#4A5080"/>
+<text x="548" y="875" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">Keep the visit only if it has an end</text>
+<text x="548" y="905" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">time. SWED also drops arrivals whose</text>
+<text x="548" y="934" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">time is recorded as approximate.</text>
+<text x="548" y="976" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">No end time means no defensible measurement</text>
+<text x="548" y="1003" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">window. A vague arrival time makes the</text>
+<text x="548" y="1030" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">60-minute window below meaningless.</text>
+<path d="M 986 969 L 1008 982 L 986 995 Z" fill="#4A5080"/>
+<rect x="1040" y="845" width="452" height="275" rx="20" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<rect x="1062" y="867" width="107" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="894" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">ed_age</text>
+<rect x="1181" y="867" width="118" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1199" y="894" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">is_male</text>
+<rect x="1062" y="919" width="166" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="946" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">ed_hospital</text>
+<rect x="1240" y="919" width="213" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1258" y="946" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">complaint_sctid</text>
+<rect x="1062" y="971" width="201" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="998" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">complaint_role</text>
+<text x="1062" y="1043" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">The complaint arrives already coded in</text>
+<text x="1062" y="1068" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">SWED, as plain Swedish text in UU; both end</text>
+<text x="1062" y="1094" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">up as one SNOMED code.</text>
+<path d="M 1504 969 L 1526 982 L 1504 995 Z" fill="#4A5080"/>
+<text x="1554" y="875" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">This is the triage nurse's</text>
+<text x="1554" y="903" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">information state: what is on</text>
+<text x="1554" y="932" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">the screen minutes after the</text>
+<text x="1554" y="960" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">patient walks in. The whole</text>
+<text x="1554" y="988" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">point of the project is that</text>
+<text x="1554" y="1017" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">nothing later may leak into it.</text>
+<rect x="56" y="1199" width="430" height="282" rx="20" fill="#2E3356"/>
+<text x="82" y="1241" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#A9B0D8" font-weight="600" text-anchor="start" letter-spacing="1.8">BLOCK 3 · THE VITALS WINDOW</text>
+<text x="82" y="1281" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="30" fill="#FFFFFF" font-weight="700" text-anchor="start" letter-spacing="0">The first numbers</text>
+<text x="82" y="1325" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">Bedside measurements: blood</text>
+<text x="82" y="1353" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">pressure, pulse, temperature,</text>
+<text x="82" y="1382" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">breathing rate, oxygen saturation.</text>
+<text x="82" y="1410" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">Laboratory tests are not vital signs</text>
+<text x="82" y="1438" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">and are not used.</text>
+<path d="M 518 1327 L 540 1340 L 518 1353 Z" fill="#4A5080"/>
+<text x="548" y="1229" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">From 60 minutes before arrival until</text>
+<text x="548" y="1259" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">the visit ends. Per vital, keep the</text>
+<text x="548" y="1289" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">first reading inside that window.</text>
+<text x="548" y="1331" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">The lead-in catches triage measurements</text>
+<text x="548" y="1357" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">taken before the patient was registered at</text>
+<text x="548" y="1384" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">the desk.</text>
+<path d="M 986 1389 L 1008 1402 L 986 1415 Z" fill="#4A5080"/>
+<rect x="1040" y="1199" width="452" height="406" rx="20" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<rect x="1062" y="1221" width="236" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1248" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_systolic_bp</text>
+<rect x="1062" y="1273" width="248" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1300" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_diastolic_bp</text>
+<rect x="1062" y="1325" width="166" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1352" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_pulse</text>
+<rect x="1062" y="1377" width="236" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1404" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_temperature</text>
+<rect x="1062" y="1429" width="213" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1456" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_resp_rate</text>
+<rect x="1287" y="1429" width="154" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1305" y="1456" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_spo2</text>
+<rect x="1062" y="1481" width="272" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1508" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_spo2_on_oxygen</text>
+<text x="1062" y="1553" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">Raw units, no scaling. A vital with no</text>
+<text x="1062" y="1578" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">reading in the window is left empty.</text>
+<path d="M 1504 1389 L 1526 1402 L 1504 1415 Z" fill="#4A5080"/>
+<text x="1554" y="1229" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">“First” imitates triage, not</text>
+<text x="1554" y="1257" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">the ward. Nothing is imputed:</text>
+<text x="1554" y="1286" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">filling a missing vital is a</text>
+<text x="1554" y="1314" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">modelling decision, and this</text>
+<text x="1554" y="1342" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">table is the thing the models</text>
+<text x="1554" y="1371" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">are meant to disagree over.</text>
+<rect x="1554" y="1407" width="330" height="183" rx="14" fill="#FDF3E3" stroke="#C98A28" stroke-width="1.5"/>
+<text x="1574" y="1445" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">Oxygen saturation is split in</text>
+<text x="1574" y="1472" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">two. The same number on extra</text>
+<text x="1574" y="1499" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">oxygen is a sicker patient,</text>
+<text x="1574" y="1526" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">so those readings get their</text>
+<text x="1574" y="1553" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">own column.</text>
+<rect x="56" y="1658" width="430" height="253" rx="20" fill="#2E3356"/>
+<text x="82" y="1700" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#A9B0D8" font-weight="600" text-anchor="start" letter-spacing="1.8">BLOCK 4 · THE 30-DAY WINDOW</text>
+<text x="82" y="1740" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="30" fill="#FFFFFF" font-weight="700" text-anchor="start" letter-spacing="0">What happened next</text>
+<text x="82" y="1784" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">Two outcomes, taken from the</text>
+<text x="82" y="1812" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">registers rather than from the ED:</text>
+<text x="82" y="1841" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">the diagnosis the patient was given</text>
+<text x="82" y="1869" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#C9CEE8" font-weight="400" text-anchor="start" letter-spacing="0">in specialist care, and death.</text>
+<path d="M 518 1771 L 540 1784 L 518 1797 Z" fill="#4A5080"/>
+<text x="548" y="1688" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">Day 0 to day 30 after the arrival date,</text>
+<text x="548" y="1718" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">both days included. Diagnosis: the</text>
+<text x="548" y="1747" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">earliest specialist-care main</text>
+<text x="548" y="1777" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diagnosis. Death: a date of death</text>
+<text x="548" y="1807" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="21" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">inside the same window.</text>
+<text x="548" y="1849" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">Primary care is excluded. It would swamp</text>
+<text x="548" y="1876" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">UU, and SWED's register does not hold it at</text>
+<text x="548" y="1903" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">all.</text>
+<path d="M 986 1808 L 1008 1821 L 986 1834 Z" fill="#4A5080"/>
+<rect x="1040" y="1658" width="452" height="327" rx="20" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<rect x="1062" y="1680" width="213" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1706" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_hdia_first</text>
+<rect x="1062" y="1732" width="189" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1758" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_hdia_any</text>
+<rect x="1263" y="1732" width="154" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1281" y="1758" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_class</text>
+<rect x="1062" y="1784" width="201" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1810" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_codes_30d</text>
+<rect x="1275" y="1784" width="130" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1293" y="1810" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">died_30d</text>
+<rect x="1062" y="1836" width="260" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1080" y="1862" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">death_days_to_death</text>
+<text x="1062" y="1908" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">diag_class groups codes too rare to model</text>
+<text x="1062" y="1933" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">into their ICD-10 chapter; NODIAG when</text>
+<text x="1062" y="1959" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">there was no diagnosis at all.</text>
+<path d="M 1504 1808 L 1526 1821 L 1504 1834 Z" fill="#4A5080"/>
+<text x="1554" y="1688" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">Thirty days is long enough for</text>
+<text x="1554" y="1716" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">the specialist verdict to</text>
+<text x="1554" y="1745" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">arrive and short enough that it</text>
+<text x="1554" y="1773" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">is plausibly about this</text>
+<text x="1554" y="1801" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">arrival.</text>
+<rect x="1554" y="1837" width="330" height="264" rx="14" fill="#FDF3E3" stroke="#C98A28" stroke-width="1.5"/>
+<text x="1574" y="1875" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">The registers hold no link</text>
+<text x="1574" y="1902" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">from a diagnosis to a visit.</text>
+<text x="1574" y="1929" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">A diagnosis belongs to this</text>
+<text x="1574" y="1956" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">arrival by time alone: a code</text>
+<text x="1574" y="1983" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">on day 20 may be unrelated,</text>
+<text x="1574" y="2010" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">and a second ED visit inside</text>
+<text x="1574" y="2037" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">the window shares its</text>
+<text x="1574" y="2064" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">diagnoses with the first.</text>
+<rect x="1914" y="274" width="590" height="1851" rx="22" fill="#F2F4FB" stroke="#4A5080" stroke-width="2"/>
+<text x="1940" y="318" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.8">THE FINISHED ROW</text>
+<text x="1940" y="360" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="28" fill="#2E3356" font-weight="700" text-anchor="start" letter-spacing="0">one arrival × one complaint</text>
+<text x="1940" y="400" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">SWED and UU produce the same columns wherever both</text>
+<text x="1940" y="427" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">sources hold the fact. Patient identifiers differ,</text>
+<text x="1940" y="454" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">because they are different pseudonym systems.</text>
+<line x1="1940" y1="476" x2="2478" y2="476" stroke="#C3C9E6" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="1940" y="500" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">IDENTITY</text>
+<text x="1940" y="538" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">ed_visit_id</text>
+<text x="2478" y="538" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">int</text>
+<text x="1940" y="569" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">lopnr_swed</text>
+<text x="2478" y="569" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">float  ·  SWED</text>
+<text x="1940" y="600" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">PersonId</text>
+<text x="2478" y="600" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">int  ·  UU</text>
+<text x="1940" y="631" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">ContactId</text>
+<text x="2478" y="631" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">int  ·  UU</text>
+<line x1="1940" y1="656" x2="2478" y2="656" stroke="#C3C9E6" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="1940" y="680" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">ON ARRIVAL</text>
+<text x="1940" y="718" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">ed_hospital</text>
+<text x="2478" y="718" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">text</text>
+<text x="1940" y="749" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">ed_age</text>
+<text x="2478" y="749" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">double · years</text>
+<text x="1940" y="780" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">is_male</text>
+<text x="2478" y="780" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">int · 0 or 1</text>
+<line x1="1940" y1="805" x2="2478" y2="805" stroke="#C3C9E6" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="1940" y="829" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">THE COMPLAINT</text>
+<text x="1940" y="867" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">complaint_sctid</text>
+<text x="2478" y="867" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">text · SNOMED</text>
+<text x="1940" y="898" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">complaint_role</text>
+<text x="2478" y="898" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">text</text>
+<text x="1940" y="929" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">complaint_weight</text>
+<text x="2478" y="929" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">float · 1.0 or 0.5</text>
+<text x="1940" y="960" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">complaint_bucket_*</text>
+<text x="2478" y="960" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">int · 0 or 1, one per code</text>
+<line x1="1940" y1="985" x2="2478" y2="985" stroke="#C3C9E6" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="1940" y="1009" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">VITALS · float, raw units, null if not measured</text>
+<text x="1940" y="1047" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_systolic_bp</text>
+<text x="2478" y="1047" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">mmHg</text>
+<text x="1940" y="1078" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_diastolic_bp</text>
+<text x="2478" y="1078" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">mmHg</text>
+<text x="1940" y="1109" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_pulse</text>
+<text x="2478" y="1109" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">/min</text>
+<text x="1940" y="1140" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_temperature</text>
+<text x="2478" y="1140" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">°C</text>
+<text x="1940" y="1171" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_resp_rate</text>
+<text x="2478" y="1171" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">/min</text>
+<text x="1940" y="1202" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_spo2</text>
+<text x="2478" y="1202" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">%</text>
+<text x="1940" y="1233" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">vital_spo2_on_oxygen</text>
+<text x="2478" y="1233" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">%</text>
+<line x1="1940" y1="1258" x2="2478" y2="1258" stroke="#C3C9E6" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="1940" y="1282" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">DEATH WITHIN 30 DAYS</text>
+<text x="1940" y="1320" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">died_30d</text>
+<text x="2478" y="1320" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">bool</text>
+<text x="1940" y="1351" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">death_days_to_death</text>
+<text x="2478" y="1351" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">float · days</text>
+<text x="1940" y="1382" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">death_date_inexact</text>
+<text x="2478" y="1382" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">int · 0 or 1  ·  SWED</text>
+<line x1="1940" y1="1407" x2="2478" y2="1407" stroke="#C3C9E6" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="1940" y="1431" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.6">DIAGNOSIS WITHIN 30 DAYS</text>
+<text x="1940" y="1469" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_hdia_first</text>
+<text x="2478" y="1469" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">text · ICD-10</text>
+<text x="1940" y="1500" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_hdia_any</text>
+<text x="2478" y="1500" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">bool</text>
+<text x="1940" y="1531" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_class</text>
+<text x="2478" y="1531" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">text · target class</text>
+<text x="1940" y="1562" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="17" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">diag_codes_30d</text>
+<text x="2478" y="1562" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="end" letter-spacing="0">list of text</text>
+<line x1="1940" y1="1587" x2="2478" y2="1587" stroke="#C3C9E6" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="1940" y="1617" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">The flag columns are stored as 0 or 1, not as a boolean: on</text>
+<text x="1940" y="1640" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">Bianca's pandas, the one-hot buckets come out as uint8. Only</text>
+<text x="1940" y="1662" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">died_30d and diag_hdia_any are computed as true booleans. “SWED”</text>
+<text x="1940" y="1685" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">/ “UU” mark columns that exist in one source only. The dtypes on</text>
+<text x="1940" y="1708" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">disk are confirmed by the schema notebook.</text>
+<line x1="56" y1="2169" x2="2504" y2="2169" stroke="#C3C9E6" stroke-width="2"/>
+<text x="56" y="2215" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.8">BLOCK 5 · THE COMPLAINT SPLIT</text>
+<text x="56" y="2263" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="32" fill="#2E3356" font-weight="700" text-anchor="start" letter-spacing="0">Only here does one visit become more than one row</text>
+<text x="56" y="2311" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">Everything from blocks 1–4 is copied unchanged onto both rows. Only the</text>
+<text x="56" y="2340" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">complaint differs, and the weights sum to 1 per visit, so the visit is</text>
+<text x="56" y="2368" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">still worth exactly one patient.</text>
+<rect x="56" y="2422" width="560" height="239" rx="18" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<text x="78" y="2464" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" fill="#2E3356" font-weight="600" text-anchor="start" letter-spacing="0">One complaint</text>
+<text x="78" y="2498" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">“Chest pain”</text>
+<rect x="78" y="2518" width="95" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="96" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">1 row</text>
+<rect x="185" y="2518" width="118" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="203" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">primary</text>
+<rect x="315" y="2518" width="154" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="333" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">weight 1.0</text>
+<rect x="644" y="2422" width="560" height="239" rx="18" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<text x="666" y="2464" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" fill="#2E3356" font-weight="600" text-anchor="start" letter-spacing="0">Two complaints</text>
+<text x="666" y="2498" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">“Chest pain + breathlessness”</text>
+<rect x="666" y="2518" width="107" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="684" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">2 rows</text>
+<rect x="785" y="2518" width="166" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="803" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">primary 0.5</text>
+<rect x="962" y="2518" width="189" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="980" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">secondary 0.5</text>
+<rect x="1232" y="2422" width="560" height="239" rx="18" fill="#FAFBFE" stroke="#4A5080" stroke-width="1.5"/>
+<text x="1254" y="2464" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" fill="#2E3356" font-weight="600" text-anchor="start" letter-spacing="0">None, or text with no code</text>
+<text x="1254" y="2498" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#5A618C" font-weight="400" text-anchor="start" letter-spacing="0">—</text>
+<rect x="1254" y="2518" width="95" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1272" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">1 row</text>
+<rect x="1361" y="2518" width="177" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1379" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">sctid “none”</text>
+<rect x="1550" y="2518" width="154" height="40" rx="20.0" fill="#E4E7F4" stroke="#BFC6E4" stroke-width="1"/>
+<text x="1568" y="2545" font-family="'SF Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">weight 1.0</text>
+<rect x="1820" y="2422" width="684" height="239" rx="18" fill="#E7EAF7" stroke="#4A5080" stroke-width="1.5"/>
+<text x="1842" y="2464" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#5A618C" font-weight="600" text-anchor="start" letter-spacing="1.8">WHY WEIGHTS AT ALL</text>
+<text x="1842" y="2500" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">The ED Atlas, the published model this project extends, scores</text>
+<text x="1842" y="2527" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">one complaint at a time and handles a two-complaint patient by</text>
+<text x="1842" y="2554" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">averaging the two predictions. The split is that rule moved from</text>
+<text x="1842" y="2581" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">prediction time to training time: each complaint gets its own</text>
+<text x="1842" y="2608" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#2E3356" font-weight="400" text-anchor="start" letter-spacing="0">full row, and the weights put the visit back together.</text>
+<rect x="56" y="2695" width="2448" height="155" rx="14" fill="#FDF3E3" stroke="#C98A28" stroke-width="1.5"/>
+<text x="78" y="2731" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#C98A28" font-weight="600" text-anchor="start" letter-spacing="1.6">WHEN ONE PATIENT HAS SEVERAL VISITS</text>
+<text x="78" y="2763" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">Nothing in the pipeline de-overlaps them. Two visits 10 days apart share 20 days of their 30-day window, so they share most of their diagnoses, and a death inside the overlap is recorded on both. Two visits on the same day get identical</text>
+<text x="78" y="2790" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">arrival dates and therefore identical outcomes. Vitals are matched by patient and time, not by visit, so a reading inside both windows lands on both rows — and no hospital filter is applied. Consequence for the modelling: rows are not</text>
+<text x="78" y="2817" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">independent observations, and a patient who dies after three visits in a month contributes that death three times.</text>
+<rect x="56" y="2870" width="2448" height="101" rx="14" fill="#FDF3E3" stroke="#C98A28" stroke-width="1.5"/>
+<text x="78" y="2906" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#C98A28" font-weight="600" text-anchor="start" letter-spacing="1.6">WHEN A VISIT HAS A THIRD COMPLAINT</text>
+<text x="78" y="2938" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" fill="#6B4A12" font-weight="400" text-anchor="start" letter-spacing="0">It is silently dropped: only the first two codes are read. The weights still sum to 1, and no check notices.</text>
+</svg>
